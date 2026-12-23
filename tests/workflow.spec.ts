@@ -90,6 +90,8 @@ test('T12 保存特征便签后退出、后退和刷新，公开页与日志无�
   page.on('pageerror',error=>inspect(error.message))
   await server.login(page,baseURL!)
   await click(page,'全部便签')
+  // 等待路由完成，避免把特征文本填进首页的快速便签。
+  await expect(page.getByRole('heading',{name:'便签',exact:true})).toBeVisible()
   await page.getByLabel('便签正文').fill(marker)
   await expect(page.locator('.note-list button')).toHaveCount(1)
   expect((await server.db.query('select 1 from notes where body=$1',[marker])).rows).toHaveLength(1)
