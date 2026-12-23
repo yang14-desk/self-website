@@ -1,0 +1,132 @@
+import { useDrafts, type Drafts } from '../features/bookmarks/useDrafts'
+import type { Publisher } from '../features/bookmarks/publishing'
+import { Manager } from '../features/bookmarks/Manager'
+import { Modal } from '../features/bookmarks/Editor'
+import { Focus, useFocus } from '../features/focus/Focus'
+import type { Durations } from '../features/focus/clock'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { BookOpen, BookMarked, ChevronRight, CircleUserRound, House, ListChecks, LogOut, Menu, StickyNote, Timer, X } from 'lucide-react'
+import { type Repository } from '../features/workflow/repository'
+import { DirtyContext } from '../features/workflow/Draft'
+import { useWorkflow } from '../features/workflow/useWorkflow'
+import { Records } from '../features/workflow/Records'
+import { Notes } from '../features/workflow/Notes'
+import { Search } from '../features/search/Search'
+import { Collection } from '../features/bookmarks/Collection'
+import { ownerRoute, taskViews } from './routes'
+import { useCatalog } from './useCatalog'
+import './workspace.css'
+
+const links = [
+  ['#/', '首页', House], ['#/bookmarks','收藏夹',BookMarked], ['#/tasks','任务',ListChecks],
+  ['#/notes','便签',StickyNote], ['#/focus','专注',Timer], ['#/account','账号',CircleUserRound],
+] as const
+
+type Props = {
+  repo:Repository, signal:AbortSignal, modified?:(dirty:boolean)=>void,
+  publisher?:Publisher, canExit?:()=>boolean,
+  label?:string, exit:()=>void, account?: ReactNode,
+  zone?: string, provider?: string, minutes?: Durations, scope:string, timerKey?:string,
+}
+
+function Resources({zone,home,provider,model,review,reviewed}:{zone?:string,home:boolean,provider?:string,model:Drafts,review:boolean,reviewed:()=>void}) {
+  const {data,failed,load} = useCatalog()
+  return <div className="resources">
+    <Search key={provider} initial={provider}/>
+    {data ? home?<Collection data={model.online??data} route="#/" home owner/>:
+      <Manager zone={zone} model={model} data={data} review={review} reviewed={reviewed}/> :
+      failed ? <button onClick={load}>收藏加载失败，重新加载</button> : <p>正在加载收藏…</p>}
+    {home && <a className="more" href="#/bookmarks">查看全部收藏{model.dirty?" · 有本机草稿":model.draft?.target?" · 部署待核对":""}<ChevronRight/></a>}
+  </div>
+}
+
+export default function Workspace({repo,signal,modified,label,exit,account,zone,provider,minutes,scope,timerKey,publisher,canExit}:Props) {
+  const [route, go] = useState(ownerRoute(location.hash))
+  const [open,toggle] = useState(false)
+  const model=useDrafts(scope,signal,publisher)
+  const [leaving,ask]=useState(false)
+  const [review,reviewing]=useState(false)
+  const clock=useFocus(timerKey??scope,minutes,signal)
+  const flow=useWorkflow(repo,zone??'UTC',signal)
+  const pending=useRef(new Set<symbol>())
+  const mark=useCallback((key:symbol,dirty:boolean)=>{
+    if (dirty) pending.current.add(key)
+    else pending.current.delete(key)
+    modified?.(pending.current.size>0)
+  },[modified])
+  useEffect(()=>{
+    if (!model.draft || !model.warning) return
+    const key=Symbol()
+    mark(key,true)
+    return ()=>mark(key,false)
+  },[mark,model.warning,!!model.draft])
+  useEffect(() => {
+    function change() {
+      const next=ownerRoute(location.hash)
+      if (next!==route && pending.current.size && !confirm('放弃本页尚未保存的修改并离开？')) {
+        history.replaceState(null,'',route)
+        return
+      }
+      go(next)
+      toggle(false)
+      window.scrollTo(0,0)
+    }
+    function close(e:KeyboardEvent) { if (e.key === 'Escape') toggle(false) }
+    window.addEventListener('hashchange',change)
+    window.addEventListener('keydown',close)
+    return () => {
+      window.removeEventListener('hashchange',change)
+      window.removeEventListener('keydown',close)
+    }
+  }, [route])
+  const home = route === '#/'
+  const taskPage = Object.hasOwn(taskViews, route)
+  const brand = <a className="brand" href="#/" onClick={()=>toggle(false)}><span><BookOpen size={22}/></span>楊的工作台</a>
+  const privateView=home || taskPage || route==='#/deadlines' || route==='#/notes'
+  return <DirtyContext.Provider value={mark}><div className="workspace">
+    <header>{brand}<button aria-expanded={open} aria-label="打开侧栏" onClick={()=>toggle(true)}><Menu/></button></header>
+    {open && <button className="shade" aria-label="关闭导航" onClick={()=>toggle(false)}/>}
+    <aside className={open?'open':''}>
+      <div className="flex items-center justify-between">{brand}
+        <button className="close" aria-label="收起侧栏" onClick={()=>toggle(false)}><X/></button>
+      </div>
+      <nav aria-label="站主导航" onClick={()=>toggle(false)}>
+        {links.map(([href,name,Icon])=><a key={href} href={href}
+          aria-current={href===route || (href==='#/tasks' && (taskPage || route==='#/deadlines'))?'page':undefined}>
+          <Icon/>{name}</a>)}
+      </nav>
+      <footer><p>{label ?? '站主已登录'}</p><button disabled={model.busy} onClick={async()=>{
+        if (canExit ? !canExit() : pending.current.size && !confirm('放弃尚未保存的修改并退出？')) return
+        if (await model.beforeExit()) exit()
+        else ask(true)
+      }}><LogOut/>退出</button></footer>
+    </aside>
+    <main className={home?'desk':''}>
+      {(home || route==='#/bookmarks') && <Resources zone={zone} key={route} home={home} provider={provider} model={model} review={review} reviewed={()=>reviewing(false)}/>}
+      {privateView && <div className="research" key={'research:'+route}>
+        {flow.status==='failed' && <div className="fetch-error" role="alert">刷新失败，数据可能不是最新。
+          <button className="link" onClick={()=>void flow.refresh()}>重新读取</button></div>}
+        {!zone?<p>正在读取工作时区，请在<a className="link" href="#/account">账号</a>中检查偏好。</p>:
+          flow.status==='loading'?<p>正在读取私人记录…</p>:<>
+            {route!=='#/notes' && <Records flow={flow} route={route}/>}
+            {(home || route==='#/notes') && <Notes flow={flow} home={home}/>}
+            {home && <Focus clock={clock} compact/>}
+          </>}
+      </div>}
+      {route==='#/account' && (account ?? <section className="panel"><h2>账号</h2><p>本机演示不连接账号</p></section>)}
+      {route==='#/focus' && <div className="research"><Focus clock={clock}/></div>}
+    </main>
+    {clock.reminder}
+    {leaving && <Modal title="本机收藏尚未发布" close={()=>ask(false)}>
+      <p>{model.warning || (model.draft?.sending?'请先核对上次提交结果。':'退出之前，可以先检查将要公开的内容。')}</p>
+      <div className="row actions">
+        <button onClick={()=>ask(false)}>取消退出</button>
+        {(model.warning || model.draft?.sending) && <button onClick={exit}>保留恢复信息并退出</button>}
+        <button disabled={!model.draft || model.busy || !!model.draft.sending}
+          onClick={async()=>{if(await model.discard()) exit()}}>放弃并退出</button>
+        <button className="primary" onClick={()=>{ask(false);reviewing(true);location.hash='#/bookmarks'}}>
+          {model.enabled && !model.latest && !model.draft?.sending && !model.draft?.target?'先发布':'查看草稿'}</button>
+      </div>
+    </Modal>}
+  </div></DirtyContext.Provider>
+}

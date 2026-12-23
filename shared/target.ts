@@ -1,0 +1,5 @@
+export const repo = 'yang14-desk/self-website'
+export const base = '/self-website/'
+export const origin = 'https://yang14-desk.github.io'
+export const project = 'https://chpxjspmdhtqhwrksmks.supabase.co'
+export const keyHash = '6d8284daadad3263911c568e390d87f91718641076d1d7addd5ecf984ccb6c9f'

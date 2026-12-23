@@ -1,0 +1,562 @@
+{
+  "schemaVersion": 1,
+  "categories": [
+    {
+      "id": "database",
+      "name": "综合数据库",
+      "order": 1
+    },
+    {
+      "id": "resource",
+      "name": "文献资源",
+      "order": 2
+    },
+    {
+      "id": "sequence",
+      "name": "基因与转录组",
+      "order": 3
+    },
+    {
+      "id": "protein",
+      "name": "蛋白分析",
+      "order": 4
+    },
+    {
+      "id": "multi-omics",
+      "name": "多组学分析",
+      "order": 5
+    },
+    {
+      "id": "material",
+      "name": "试剂与耗材",
+      "order": 6
+    },
+    {
+      "id": "tool",
+      "name": "通用工具",
+      "order": 7
+    }
+  ],
+  "bookmarks": [
+    {
+      "id": "legacy-1",
+      "categoryId": "tool",
+      "title": "Rice ID conversion tool - 水稻基因ID转换工具",
+      "url": "https://bioinformatics.fafu.edu.cn/riceidtable/",
+      "favorite": false,
+      "order": 1
+    },
+    {
+      "id": "legacy-2",
+      "categoryId": "tool",
+      "title": "trimAl - 多序列比对修剪工具",
+      "url": "https://vicfero.github.io/trimal/",
+      "favorite": false,
+      "order": 2
+    },
+    {
+      "id": "legacy-3",
+      "categoryId": "tool",
+      "title": "iTOL - 系统进化树可视化",
+      "url": "https://itol.embl.de/",
+      "favorite": false,
+      "order": 3
+    },
+    {
+      "id": "legacy-4",
+      "categoryId": "tool",
+      "title": "DeepSeek - 深度求索",
+      "url": "https://chat.deepseek.com/",
+      "favorite": true,
+      "order": 4
+    },
+    {
+      "id": "legacy-5",
+      "categoryId": "tool",
+      "title": "ChatGPT",
+      "url": "https://www.chatgpt.com/",
+      "favorite": true,
+      "order": 5
+    },
+    {
+      "id": "legacy-6",
+      "categoryId": "tool",
+      "title": "Primer3Plus - 引物设计",
+      "url": "https://www.primer3plus.com/",
+      "favorite": false,
+      "order": 6
+    },
+    {
+      "id": "legacy-7",
+      "categoryId": "tool",
+      "title": "T-DNA Primer Design - T-DNA引物设计",
+      "url": "http://signal.salk.edu/tdnaprimers.2.html",
+      "favorite": false,
+      "order": 7
+    },
+    {
+      "id": "legacy-8",
+      "categoryId": "tool",
+      "title": "bioDBnet: db2db",
+      "url": "https://biodbnet-abcc.ncifcrf.gov/db/db2db.php",
+      "favorite": false,
+      "order": 8
+    },
+    {
+      "id": "legacy-9",
+      "categoryId": "sequence",
+      "title": "NCBI - BLAST",
+      "url": "https://blast.ncbi.nlm.nih.gov/Blast.cgi",
+      "favorite": false,
+      "order": 9
+    },
+    {
+      "id": "legacy-10",
+      "categoryId": "sequence",
+      "title": "MEME - 基序发现工具",
+      "url": "https://meme-suite.org/meme/tools/meme",
+      "favorite": false,
+      "order": 10
+    },
+    {
+      "id": "legacy-11",
+      "categoryId": "sequence",
+      "title": "NCBI - DAVID",
+      "url": "https://davidbioinformatics.nih.gov/home.jsp",
+      "favorite": false,
+      "order": 11
+    },
+    {
+      "id": "legacy-12",
+      "categoryId": "resource",
+      "title": "NCBI - PubMed",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/",
+      "favorite": false,
+      "order": 12
+    },
+    {
+      "id": "legacy-13",
+      "categoryId": "resource",
+      "title": "Web of Science - 科睿唯安",
+      "url": "https://webofscience.clarivate.cn/wos/alldb/basic-search",
+      "favorite": true,
+      "order": 13
+    },
+    {
+      "id": "legacy-14",
+      "categoryId": "resource",
+      "title": "CNKI - 中国知网",
+      "url": "https://www.cnki.net/",
+      "favorite": false,
+      "order": 14
+    },
+    {
+      "id": "legacy-15",
+      "categoryId": "resource",
+      "title": "Google Scholar - 谷歌学术",
+      "url": "https://scholar.google.com/",
+      "favorite": false,
+      "order": 15
+    },
+    {
+      "id": "legacy-16",
+      "categoryId": "protein",
+      "title": "InterPro",
+      "url": "https://www.ebi.ac.uk/interpro/",
+      "favorite": false,
+      "order": 16
+    },
+    {
+      "id": "legacy-17",
+      "categoryId": "protein",
+      "title": "UniProt",
+      "url": "https://www.uniprot.org/",
+      "favorite": false,
+      "order": 17
+    },
+    {
+      "id": "legacy-18",
+      "categoryId": "protein",
+      "title": "Pfam",
+      "url": "http://pfam.xfam.org/",
+      "favorite": false,
+      "order": 18
+    },
+    {
+      "id": "legacy-19",
+      "categoryId": "protein",
+      "title": "RCSB PDB",
+      "url": "https://www.rcsb.org/",
+      "favorite": false,
+      "order": 19
+    },
+    {
+      "id": "legacy-20",
+      "categoryId": "protein",
+      "title": "SOPMA",
+      "url": "https://npsa-pbil.ibcp.fr/cgi-bin/npsa_automat.pl?page=npsa_sopma.html",
+      "favorite": false,
+      "order": 20
+    },
+    {
+      "id": "legacy-21",
+      "categoryId": "protein",
+      "title": "DeepTMHMM",
+      "url": "https://dtu.biolib.com/DeepTMHMM",
+      "favorite": false,
+      "order": 21
+    },
+    {
+      "id": "legacy-22",
+      "categoryId": "protein",
+      "title": "SignalP - 6.0",
+      "url": "https://services.healthtech.dtu.dk/services/SignalP-6.0/",
+      "favorite": false,
+      "order": 22
+    },
+    {
+      "id": "legacy-23",
+      "categoryId": "protein",
+      "title": "Plant-mPLoc",
+      "url": "http://www.csbio.sjtu.edu.cn/bioinf/plant-multi/",
+      "favorite": false,
+      "order": 23
+    },
+    {
+      "id": "legacy-24",
+      "categoryId": "protein",
+      "title": "ProtParam",
+      "url": "https://web.expasy.org/protparam/",
+      "favorite": false,
+      "order": 24
+    },
+    {
+      "id": "legacy-25",
+      "categoryId": "protein",
+      "title": "SMART",
+      "url": "https://smart.embl.de/smart/change_mode.cgi",
+      "favorite": false,
+      "order": 25
+    },
+    {
+      "id": "legacy-26",
+      "categoryId": "multi-omics",
+      "title": "ATTED-II",
+      "url": "https://atted.jp/",
+      "favorite": false,
+      "order": 26
+    },
+    {
+      "id": "legacy-27",
+      "categoryId": "multi-omics",
+      "title": "BAR - 植物生物信息学分析资源",
+      "url": "https://bar.utoronto.ca/",
+      "favorite": false,
+      "order": 27
+    },
+    {
+      "id": "legacy-28",
+      "categoryId": "multi-omics",
+      "title": "RiceXpro",
+      "url": "https://ricexpro.dna.affrc.go.jp/",
+      "favorite": false,
+      "order": 28
+    },
+    {
+      "id": "legacy-29",
+      "categoryId": "multi-omics",
+      "title": "KEGG",
+      "url": "https://www.kegg.jp/",
+      "favorite": false,
+      "order": 29
+    },
+    {
+      "id": "legacy-30",
+      "categoryId": "multi-omics",
+      "title": "Gene Ontology Resource",
+      "url": "https://www.geneontology.org/",
+      "favorite": false,
+      "order": 30
+    },
+    {
+      "id": "legacy-31",
+      "categoryId": "multi-omics",
+      "title": "Rice RNA-Seq database",
+      "url": "https://plantrnadb.com/ricerna/",
+      "favorite": false,
+      "order": 31
+    },
+    {
+      "id": "legacy-32",
+      "categoryId": "multi-omics",
+      "title": "Plant Regulomics",
+      "url": "http://119.78.67.240/plant-regulomics/",
+      "favorite": false,
+      "order": 32
+    },
+    {
+      "id": "legacy-33",
+      "categoryId": "database",
+      "title": "China Rice Data Center - 国家水稻数据中心",
+      "url": "https://www.ricedata.cn/gene/",
+      "favorite": true,
+      "order": 33
+    },
+    {
+      "id": "legacy-34",
+      "categoryId": "database",
+      "title": "NCBI - Home Page",
+      "url": "https://www.ncbi.nlm.nih.gov/",
+      "favorite": true,
+      "order": 34
+    },
+    {
+      "id": "legacy-35",
+      "categoryId": "tool",
+      "title": "NCBI - Batch Entrez",
+      "url": "https://www.ncbi.nlm.nih.gov/sites/batchentrez",
+      "favorite": false,
+      "order": 35
+    },
+    {
+      "id": "legacy-36",
+      "categoryId": "database",
+      "title": "TAIR - 拟南芥信息资源",
+      "url": "https://www.arabidopsis.org/",
+      "favorite": true,
+      "order": 36
+    },
+    {
+      "id": "legacy-37",
+      "categoryId": "database",
+      "title": "EnsemblPlants",
+      "url": "https://plants.ensembl.org/index.html",
+      "favorite": false,
+      "order": 37
+    },
+    {
+      "id": "legacy-38",
+      "categoryId": "database",
+      "title": "RGAP",
+      "url": "https://rice.uga.edu/index.shtml",
+      "favorite": false,
+      "order": 38
+    },
+    {
+      "id": "legacy-39",
+      "categoryId": "database",
+      "title": "RAP-DB",
+      "url": "https://rapdb.dna.naro.go.jp/",
+      "favorite": true,
+      "order": 39
+    },
+    {
+      "id": "legacy-40",
+      "categoryId": "database",
+      "title": "Phytozome",
+      "url": "https://phytozome-next.jgi.doe.gov/",
+      "favorite": false,
+      "order": 40
+    },
+    {
+      "id": "legacy-41",
+      "categoryId": "protein",
+      "title": "STRING",
+      "url": "https://string-db.org/",
+      "favorite": false,
+      "order": 41
+    },
+    {
+      "id": "legacy-42",
+      "categoryId": "database",
+      "title": "MBKbase",
+      "url": "https://www.mbkbase.org/",
+      "favorite": false,
+      "order": 42
+    },
+    {
+      "id": "legacy-43",
+      "categoryId": "database",
+      "title": "CNCB - 国家生物信息中心",
+      "url": "https://www.cncb.ac.cn/",
+      "favorite": false,
+      "order": 43
+    },
+    {
+      "id": "legacy-44",
+      "categoryId": "database",
+      "title": "Oryzabase",
+      "url": "https://shigen.nig.ac.jp/rice/oryzabase/locale/change?lang=en",
+      "favorite": false,
+      "order": 44
+    },
+    {
+      "id": "legacy-45",
+      "categoryId": "multi-omics",
+      "title": "Ricefrend - 水稻基因共表达数据库",
+      "url": "https://ricefrend.dna.affrc.go.jp/",
+      "favorite": false,
+      "order": 45
+    },
+    {
+      "id": "legacy-46",
+      "categoryId": "sequence",
+      "title": "PlantCARE",
+      "url": "https://bioinformatics.psb.ugent.be/webtools/plantcare/html/",
+      "favorite": false,
+      "order": 46
+    },
+    {
+      "id": "legacy-47",
+      "categoryId": "protein",
+      "title": "Calmodulin Target Database",
+      "url": "http://calcium.uhnres.utoronto.ca/ctdb/ctdb/home.html",
+      "favorite": false,
+      "order": 47
+    },
+    {
+      "id": "legacy-48",
+      "categoryId": "tool",
+      "title": "MAFFT version 7",
+      "url": "https://mafft.cbrc.jp/alignment/server/",
+      "favorite": false,
+      "order": 48
+    },
+    {
+      "id": "legacy-49",
+      "categoryId": "database",
+      "title": "RiceSuperPIRdb",
+      "url": "http://www.ricesuperpir.com/",
+      "favorite": false,
+      "order": 49
+    },
+    {
+      "id": "legacy-50",
+      "categoryId": "database",
+      "title": "Plant CBP60 Protein Family Database",
+      "url": "https://cbp60db.wlu.ca/",
+      "favorite": false,
+      "order": 50
+    },
+    {
+      "id": "legacy-51",
+      "categoryId": "database",
+      "title": "JASPAR",
+      "url": "https://jaspar.elixir.no/",
+      "favorite": false,
+      "order": 51
+    },
+    {
+      "id": "legacy-52",
+      "categoryId": "database",
+      "title": "PlantRegMap - 植物调控组学数据库",
+      "url": "https://plantregmap.gao-lab.org/binding_site_prediction.php",
+      "favorite": false,
+      "order": 52
+    },
+    {
+      "id": "legacy-53",
+      "categoryId": "material",
+      "title": "百格基因 - SeedSeek",
+      "url": "https://www.seedseek.cn/",
+      "favorite": true,
+      "order": 53
+    },
+    {
+      "id": "legacy-54",
+      "categoryId": "material",
+      "title": "伯远生物 - BIORUN",
+      "url": "https://www.biorun.com/",
+      "favorite": false,
+      "order": 54
+    },
+    {
+      "id": "legacy-55",
+      "categoryId": "material",
+      "title": "擎科生物 - TSINGKE",
+      "url": "https://www.tsingke.com.cn/",
+      "favorite": false,
+      "order": 55
+    },
+    {
+      "id": "legacy-56",
+      "categoryId": "material",
+      "title": "ABRC - 拟南芥生物资源中心",
+      "url": "https://abrc.osu.edu/researchers",
+      "favorite": false,
+      "order": 56
+    },
+    {
+      "id": "legacy-57",
+      "categoryId": "material",
+      "title": "AraShare科学",
+      "url": "https://www.arashare.cn/index",
+      "favorite": false,
+      "order": 57
+    },
+    {
+      "id": "legacy-58",
+      "categoryId": "material",
+      "title": "酷来搏 - Coolaber",
+      "url": "https://www.coolaber.com/",
+      "favorite": false,
+      "order": 58
+    },
+    {
+      "id": "legacy-59",
+      "categoryId": "protein",
+      "title": "DeepPTS1",
+      "url": "https://ai-biolab.cn/predict/",
+      "favorite": false,
+      "order": 59
+    },
+    {
+      "id": "legacy-60",
+      "categoryId": "protein",
+      "title": "POPPIN",
+      "url": "https://riceome.hzau.edu.cn/poppin/",
+      "favorite": false,
+      "order": 60
+    },
+    {
+      "id": "legacy-61",
+      "categoryId": "material",
+      "title": "美吉生物 - Majorbio",
+      "url": "https://www.majorbio.com/",
+      "favorite": false,
+      "order": 61
+    },
+    {
+      "id": "legacy-62",
+      "categoryId": "tool",
+      "title": "Evenn",
+      "url": "https://www.bic.ac.cn/test/venn/#/",
+      "favorite": false,
+      "order": 62
+    },
+    {
+      "id": "legacy-63",
+      "categoryId": "multi-omics",
+      "title": "RSTA",
+      "url": "https://db.genomics.cn/stomics/rice/",
+      "favorite": false,
+      "order": 63
+    },
+    {
+      "id": "legacy-64",
+      "categoryId": "tool",
+      "title": "Github",
+      "url": "https://github.com/",
+      "favorite": false,
+      "order": 64
+    },
+    {
+      "id": "legacy-65",
+      "categoryId": "multi-omics",
+      "title": "Root Cell Altas",
+      "url": "https://rootcellatlas.org/",
+      "favorite": false,
+      "order": 65
+    }
+  ]
+}

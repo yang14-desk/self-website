@@ -1,0 +1,24 @@
+.manager { margin:20px 0; overflow-wrap:anywhere }
+.manager p { padding:6px 0; color:#526177 }
+.manager button { color:#42536a; padding:8px 10px; border-radius:9px; font-weight:500; width:auto; height:auto; background:white }
+.manager button:hover,.manager button[aria-pressed=true] { color:var(--blue); background:#eaf2ff }
+.manager button.primary { color:white; background:var(--blue) }
+.manager button.primary:hover { background:#28599e }
+.manager button:disabled { color:#8591a1; background:#f5f7fa; opacity:.8 }
+.manager small { color:#61728b }
+.manager details { margin:8px 0 }
+.manager summary,.manager a { cursor:pointer; color:var(--blue) }
+.manager pre { max-height:38vh; white-space:pre-wrap; overflow:auto; font-size:13px; padding:12px; border-radius:10px; background:#f5f8fc; margin:10px 0 }
+.catalog-edit { min-width:0; margin-top:18px; padding-top:12px; border-top:1px solid var(--line) }
+.entry { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:10px; border-bottom:1px solid var(--line); padding:12px 0 }
+.entry:last-child { border:none }
+.entry div:last-child { display:flex; flex-wrap:wrap; gap:4px }
+.entry button { padding:9px }
+dialog.manager { margin:auto; width:min(580px,94vw); max-height:90vh }
+.manager .edit-fields { display:grid; gap:12px }
+.manager .edit-fields .pin { display:flex; gap:8px; align-items:center }
+.manager .pin input[type=checkbox] { flex:none; width:16px; height:16px }
+@media(max-width:660px) {
+  .entry { grid-template-columns:minmax(0,1fr) }
+  .manager button { padding:8px }
+}

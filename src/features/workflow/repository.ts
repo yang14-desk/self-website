@@ -1,0 +1,96 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { type Fields, type Row, type Table, type Snapshot } from './model'
+
+type Result = {status:'saved'|'conflict', row:Row} | {status:'missing'|'deleted', row:null}
+export interface Repository {
+  load(signal:AbortSignal):Promise<Snapshot>
+  write(row:Row,remove:boolean,signal:AbortSignal):Promise<Result>
+}
+
+// 游标翻页，不能以短页为结束依据。数量前后不一致或页不完整时保留上轮快照。
+export async function collect<T extends {id:string}>(
+  fetchPage:(after?:string)=>Promise<{data:T[],count:number|null}>
+) {
+  const rows:T[]=[]
+  let total:number|undefined
+  let cursor:string|undefined
+  do {
+    const {data,count}=await fetchPage(cursor)
+    if (count===null || (total!==undefined && rows.length+count!==total)
+      || data.length>count || (!data.length && count)) throw Error('分页不完整')
+    total=rows.length+count
+    for (const row of data) {
+      if (!row.id || (cursor && cursor>=row.id)) throw Error('分页顺序错误')
+      rows.push(row)
+      cursor=row.id
+    }
+  } while (rows.length<total)
+  return rows
+}
+
+type Raw={id:string,version:number,updated_at:string,created_at:string,owner_id:string} & Record<string,unknown>
+function decode<K extends Table>(table:K,raw:Raw):Row<K> {
+  const {id,version,updated_at,created_at,owner_id,...fields}=raw
+  if (!id || !updated_at || !Number.isSafeInteger(version) || version<1) throw Error('响应无效')
+  return {table,id,version,updated_at,fields:fields as Fields[K]} as Row<K>
+}
+
+export function repository(client:SupabaseClient, invalidate:()=>void):Repository {
+  const uncertain=new Set<string>()
+  function check(error:{code:string}|null) {
+    if (!error) return
+    if (['42501','PGRST301','PGRST303'].includes(error.code)) invalidate()
+    throw Error('请求失败')
+  }
+  async function list<K extends Table>(table:K,signal:AbortSignal) {
+    const rows=await collect<Raw>(async after=>{
+      const query=client.from(table).select('*',{count:'exact'}).order('id').limit(250)
+      if (after) query.gt('id',after)
+      const {data,count,error}=await query.abortSignal(signal)
+      check(error)
+      return {data:data!,count}
+    })
+    return rows.map(raw=>decode(table,raw)).sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at))
+  }
+  async function insert(row:Row,signal:AbortSignal):Promise<Result> {
+    if (uncertain.has(row.id)) {
+      const {data,error}=await client.from(row.table).select().eq('id',row.id).abortSignal(signal).maybeSingle()
+      check(error)
+      if (data) {
+        uncertain.delete(row.id)
+        const found=decode(row.table,data)
+        const same=found.version===1 && Object.entries(row.fields).every(([key,value])=>data[key]===value)
+        return {status:same?'saved':'conflict',row:found}
+      }
+    }
+    uncertain.add(row.id)
+    const {data,error}=await client.from(row.table).insert({id:row.id,...row.fields}).select().abortSignal(signal).single()
+    check(error)
+    const confirmed=decode(row.table,data)
+    if (confirmed.id!==row.id) throw Error('新增未确认')
+    uncertain.delete(row.id)
+    return {status:'saved',row:confirmed}
+  }
+  return {
+    async load(signal) {
+      const [tasks,projects,events,notes]=await Promise.all([
+        list('tasks',signal),list('projects',signal),list('events',signal),list('notes',signal),
+      ])
+      return {tasks,projects,events,notes}
+    },
+    async write(row,remove,signal) {
+      if (!row.version && !remove) return insert(row,signal)
+      const {data,error}=await client.rpc('write_owned',{
+        target:row.table,row_id:row.id,expected:row.version,changes:remove?null:row.fields,
+      }).abortSignal(signal)
+      check(error)
+      if (data?.status==='missing') return {status:'missing',row:null}
+      const result=decode(row.table,data.row)
+      if (result.id!==row.id) throw Error('写入未确认')
+      if (data.status==='conflict') return {status:'conflict',row:result}
+      if (remove && data.status==='deleted') return {status:'deleted',row:null}
+      if (!remove && data.status==='updated' && result.version===row.version+1) return {status:'saved',row:result}
+      throw Error('写入未确认')
+    },
+  }
+}

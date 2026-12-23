@@ -1,0 +1,94 @@
+import { updateLocal } from '../../app/device'
+import { useCallback, useEffect, useState } from 'react'
+import { Timer, X } from 'lucide-react'
+import { advance, displayTime, initial, remaining, type Action, type Durations, type Round } from './clock'
+
+const phaseNames={focus:'专注',rest:'休息'}
+const primary={ready:'start',paused:'resume',running:'pause'} as const
+const labels={ready:'开始',paused:'继续',running:'暂停'}
+
+export function useFocus(scope:string, minutes:Durations|undefined, signal:AbortSignal) {
+  const key=scope
+  const [loaded,ready]=useState(false)
+  const [round,setRound]=useState<Round>(initial)
+  const [notice,notify]=useState('')
+  const [error,fail]=useState(false)
+  const act=useCallback(async (action:Action)=>{
+    if (signal.aborted) return
+    try {
+      let finished='',changed=false
+      const next=await updateLocal<Round>('timers',key,stored=>{
+        const current=stored??initial
+        const result=advance(current,minutes??{focus:25,rest:5},action,Date.now())
+        if (current===result) return stored
+        changed=true
+        if (current.state==='running' && current.phase!==result.phase) finished=phaseNames[current.phase]
+        return result===initial?undefined:result
+      },signal)
+      if (signal.aborted) return
+      if (changed) {
+        notify(finished?finished+'结束了，下一轮请手动开始。':'')
+        const channel=new BroadcastChannel(key+':timer')
+        channel.postMessage('check')
+        channel.close()
+      } else if (next?.state!=='ready') notify('')
+      setRound(next??initial)
+      ready(true)
+      fail(false)
+    } catch { if (!signal.aborted) fail(true) }
+  },[key,minutes?.focus,minutes?.rest,signal])
+  useEffect(()=>{
+    const check=()=>void act('check')
+    const channel=new BroadcastChannel(key+':timer')
+    channel.onmessage=check
+    check()
+    window.addEventListener('focus',check)
+    document.addEventListener('visibilitychange',check)
+    return ()=>{
+      channel.close()
+      window.removeEventListener('focus',check)
+      document.removeEventListener('visibilitychange',check)
+    }
+  },[key,act])
+  useEffect(()=>{
+    if (round.state!=='running' || error) return
+    const timeout=window.setTimeout(()=>void act('check'),Math.max(0,Math.min(60000,round.end-Date.now())))
+    return ()=>window.clearTimeout(timeout)
+  },[round,act,error])
+  const reminder=notice && <div className="focus-alert" role="alert">{notice}
+    <button onClick={()=>notify('')} aria-label="关闭计时提醒"><X size={18}/></button></div>
+  return {round,minutes,act,reminder,error,loaded}
+}
+
+export function Focus({clock,compact=false}:{clock:ReturnType<typeof useFocus>,compact?:boolean}) {
+  const {round,minutes,act,error}=clock
+  const [,draw]=useState(0)
+  useEffect(()=>{
+    if(round.state!=='running') return
+    const tick=()=>draw(n=>n+1)
+    const interval=window.setInterval(tick,500)
+    document.addEventListener('visibilitychange',tick)
+    return ()=>{ window.clearInterval(interval); document.removeEventListener('visibilitychange',tick) }
+  },[round.state])
+  if (!clock.loaded && !error) return <p>正在恢复计时…</p>
+  if (!minutes && round.state==='ready') return <a className="more" href="#/account">请检查计时偏好</a>
+  const durations=minutes??{focus:25,rest:5}
+  const left=remaining(round,durations,Date.now())
+  const fraction=round.state==='ready'?1:left/round.duration
+  const name=phaseNames[round.phase]
+  return <section className={'panel clock '+(compact?'compact':'')} aria-label="番茄钟">
+    <div className="row"><h2><Timer/>{name}</h2>
+      <a className="more" href={compact?'#/focus':'#/account'}>{compact?'专注页':'调整时长'}</a></div>
+    <div className="clock-face" style={{background:'conic-gradient(var(--blue) '+fraction*100+'%, #e4ecf8 0)'}}>
+      <div><strong role="timer">{displayTime(left)}</strong>
+      {!compact && <span>{round.state==='ready'?'准备开始':round.state==='paused'?'已暂停':name+'中'}</span>}</div>
+    </div>
+    <div className="row actions">
+      <button className="primary" disabled={error} onClick={()=>void act(primary[round.state])}>{labels[round.state]}</button>
+      <button disabled={round.state==='ready' && round.phase==='focus'} onClick={()=>void act('reset')}>
+        {round.state==='ready' && round.phase==='rest'?'重置为专注':'重置'}</button>
+    </div>
+    {error && <div role="alert">无法保存本机计时，请检查浏览器存储。<button onClick={()=>void act('check')}>重试</button></div>}
+    {!compact && minutes && <p>专注 {durations.focus} 分钟 · 休息 {durations.rest} 分钟<br/>时长调整从下轮或重置后生效。计时仅在此浏览器恢复。</p>}
+  </section>
+}

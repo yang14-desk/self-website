@@ -1,0 +1,99 @@
+name: 正式站点
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: 确认要部署的 main 完整提交编号
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: >-
+      github.repository == 'yang14-desk/self-website' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'push' && github.event.created == false &&
+        github.event.before != '0000000000000000000000000000000000000000' &&
+        vars.PAGES_AUTO_DEPLOY == 'true'))
+    runs-on: ubuntu-latest
+    outputs:
+      allowed: ${{ steps.gate.outputs.allowed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - id: gate
+        env:
+          PAGES_AUTO_DEPLOY: ${{ vars.PAGES_AUTO_DEPLOY }}
+        run: node scripts/release-gate.ts
+  build:
+    needs: check
+    if: needs.check.outputs.allowed == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v6
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm typecheck && pnpm test
+      - name: 仅注入经过校验的公开参数
+        env:
+          SITE_BASE: /self-website/
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: pnpm build
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+          retention-days: 1
+  deploy:
+    needs: [check, build]
+    if: needs.check.outputs.allowed == 'true' && needs.build.result == 'success'
+    concurrency:
+      group: production-pages
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: 阻止过期提交覆盖新版
+        run: |
+          head_sha=$(git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" refs/heads/main | cut -f1)
+          test "$head_sha" = "$GITHUB_SHA"
+      - uses: actions/deploy-pages@v5
+        id: deploy
+      - name: 核对站点、提交、文件版本和完整收藏
+        env:
+          PAGE_URL: ${{ steps.deploy.outputs.page_url }}
+        run: |
+          test "$PAGE_URL" = 'https://yang14-desk.github.io/self-website/'
+          file=data/bookmarks.json
+          curl -fsS "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/$file" -o expected.json
+          blob=$(git hash-object --no-filters expected.json)
+          for attempt in {1..12}; do
+            query="?check=$GITHUB_SHA-$attempt"
+            if curl -fsS "${PAGE_URL}version.json$query" | jq -e --arg sha "$GITHUB_SHA" --arg blob "$blob" '.commitSha == $sha and .blobSha == $blob' >/dev/null &&
+               curl -fsS "${PAGE_URL}$file$query" -o actual.json &&
+               jq -e -s 'length == 2 and .[0] == .[1]' expected.json actual.json >/dev/null; then
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1

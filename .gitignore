@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.pnpm-store/
+.local/
+.env
+.env.*
+*.local
+*.bak
+*.log
+/backups/
+/*.html
+/test-results/
+/playwright-report/
+/开发管理/04-测试验收/验收附件/*
+!/开发管理/04-测试验收/验收附件/README.md
+/开发管理/04-测试验收/阶段测试记录/*
+!/开发管理/04-测试验收/阶段测试记录/README.md

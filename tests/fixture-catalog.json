@@ -1,0 +1,218 @@
+{
+  "schemaVersion": 1,
+  "categories": [
+    {
+      "id": "database",
+      "name": "综合数据库",
+      "order": 1
+    },
+    {
+      "id": "resource",
+      "name": "文献资源",
+      "order": 2
+    },
+    {
+      "id": "sequence",
+      "name": "基因与转录组",
+      "order": 3
+    },
+    {
+      "id": "protein",
+      "name": "蛋白分析",
+      "order": 4
+    },
+    {
+      "id": "multi-omics",
+      "name": "多组学分析",
+      "order": 5
+    },
+    {
+      "id": "material",
+      "name": "试剂与耗材",
+      "order": 6
+    },
+    {
+      "id": "tool",
+      "name": "通用工具",
+      "order": 7
+    }
+  ],
+  "bookmarks": [
+    {
+      "id": "demo-1",
+      "categoryId": "database",
+      "title": "NCBI 生物信息数据库",
+      "url": "https://ncbi.nlm.nih.gov/",
+      "favorite": true,
+      "order": 1
+    },
+    {
+      "id": "demo-2",
+      "categoryId": "resource",
+      "title": "PubMed 文献检索",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/",
+      "favorite": true,
+      "order": 2
+    },
+    {
+      "id": "demo-3",
+      "categoryId": "resource",
+      "title": "Google 学术",
+      "url": "https://scholar.google.com/",
+      "favorite": true,
+      "order": 3
+    },
+    {
+      "id": "demo-4",
+      "categoryId": "resource",
+      "title": "Web of Science",
+      "url": "https://www.webofscience.com/",
+      "favorite": true,
+      "order": 4
+    },
+    {
+      "id": "demo-5",
+      "categoryId": "protein",
+      "title": "UniProt",
+      "url": "https://www.uniprot.org/",
+      "favorite": true,
+      "order": 5
+    },
+    {
+      "id": "demo-6",
+      "categoryId": "resource",
+      "title": "Nature",
+      "url": "https://www.nature.com/",
+      "favorite": true,
+      "order": 6
+    },
+    {
+      "id": "demo-7",
+      "categoryId": "tool",
+      "title": "DeepL",
+      "url": "https://www.deepl.com/",
+      "favorite": true,
+      "order": 7
+    },
+    {
+      "id": "demo-8",
+      "categoryId": "tool",
+      "title": "GitHub",
+      "url": "https://github.com/",
+      "favorite": true,
+      "order": 8
+    },
+    {
+      "id": "demo-9",
+      "categoryId": "sequence",
+      "title": "Ensembl",
+      "url": "https://www.ensembl.org/",
+      "favorite": false,
+      "order": 9
+    },
+    {
+      "id": "demo-10",
+      "categoryId": "multi-omics",
+      "title": "KEGG",
+      "url": "https://www.genome.jp/kegg/",
+      "favorite": false,
+      "order": 10
+    },
+    {
+      "id": "demo-11",
+      "categoryId": "protein",
+      "title": "Protein Data Bank",
+      "url": "https://www.rcsb.org/",
+      "favorite": false,
+      "order": 11
+    },
+    {
+      "id": "demo-12",
+      "categoryId": "resource",
+      "title": "Science",
+      "url": "https://www.science.org/",
+      "favorite": false,
+      "order": 12
+    },
+    {
+      "id": "demo-13",
+      "categoryId": "database",
+      "title": "EMBL-EBI",
+      "url": "https://www.ebi.ac.uk/",
+      "favorite": false,
+      "order": 13
+    },
+    {
+      "id": "demo-14",
+      "categoryId": "sequence",
+      "title": "GEO",
+      "url": "https://www.ncbi.nlm.nih.gov/geo/",
+      "favorite": false,
+      "order": 14
+    },
+    {
+      "id": "demo-15",
+      "categoryId": "protein",
+      "title": "AlphaFold",
+      "url": "https://alphafold.ebi.ac.uk/",
+      "favorite": false,
+      "order": 15
+    },
+    {
+      "id": "demo-16",
+      "categoryId": "multi-omics",
+      "title": "MetaboLights",
+      "url": "https://www.ebi.ac.uk/metabolights/",
+      "favorite": false,
+      "order": 16
+    },
+    {
+      "id": "demo-17",
+      "categoryId": "material",
+      "title": "Addgene",
+      "url": "https://www.addgene.org/",
+      "favorite": false,
+      "order": 17
+    },
+    {
+      "id": "demo-18",
+      "categoryId": "material",
+      "title": "NEB",
+      "url": "https://www.neb.com/",
+      "favorite": false,
+      "order": 18
+    },
+    {
+      "id": "demo-19",
+      "categoryId": "tool",
+      "title": "Zotero",
+      "url": "https://www.zotero.org/",
+      "favorite": false,
+      "order": 19
+    },
+    {
+      "id": "demo-20",
+      "categoryId": "resource",
+      "title": "arXiv",
+      "url": "https://arxiv.org/",
+      "favorite": false,
+      "order": 20
+    },
+    {
+      "id": "demo-21",
+      "categoryId": "database",
+      "title": "DDBJ",
+      "url": "https://www.ddbj.nig.ac.jp/",
+      "favorite": false,
+      "order": 21
+    },
+    {
+      "id": "demo-22",
+      "categoryId": "resource",
+      "title": "bioRxiv",
+      "url": "https://www.biorxiv.org/",
+      "favorite": false,
+      "order": 22
+    }
+  ]
+}
