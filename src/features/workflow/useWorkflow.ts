@@ -1,3 +1,4 @@
+import type {Command} from './repeat'
 import { useEffect, useRef, useState } from 'react'
 import { empty, workDay, type Row } from './model'
 import type { Repository } from './repository'
@@ -53,19 +54,21 @@ export function useWorkflow(repo:Repository,zone:string,session:AbortSignal) {
     return ()=>window.clearInterval(timer)
   },[zone,now])
 
-  async function save(row:Row,remove=false) {
+  async function save(row:Row,remove=false,command?:Command) {
     if (writing.current.has(row.id) || session.aborted) throw Error('暂时无法写入')
     writing.current.add(row.id)
     if (reading.current) { reading.current.abort(); deferred.current=true }
     try {
       const signal=AbortSignal.any([session,AbortSignal.timeout(12000)])
-      const result=await repo.write(row,remove,signal)
+      const result=await repo.write(row,remove,signal,command)
       signal.throwIfAborted()
       setData(previous=>{
-        const rows:Row[]=previous[row.table].filter(r=>r.id!==row.id)
+        const rows:Row[]=previous[row.table].filter(r=>r.id!==row.id&&r.id!==result.removed&&r.id!==result.added?.id)
         if (result.row) rows.unshift(result.row)
+        if (result.added) rows.unshift(result.added)
         return {...previous,[row.table]:rows}
       })
+      if(command && (result.status==='conflict'||result.status==='missing')) deferred.current=true
       return result
     } finally {
       writing.current.delete(row.id)

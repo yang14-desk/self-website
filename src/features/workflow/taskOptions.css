@@ -1,0 +1,48 @@
+.workspace .desk :is(.add,.cal-form) .open-details {
+  order:1; width:42px; flex:none; background:transparent; font-size:13px; color:var(--blue)
+}
+.workspace .desk :is(.add,.cal-form) button:last-child { order:2 }
+.workspace .desk :is(.add,.cal-form) .open-details:hover { background:#ebf2ff }
+.task-flag { flex:none; color:#587fba }
+.workspace .task-editor { max-height:92dvh; overflow:auto; color:#253955 }
+.workspace .task-editor fieldset { gap:12px }
+.task-editor .span-all { grid-column:1/-1 }
+.task-editor .task-side { display:flex; flex-direction:column; gap:10px; min-width:0 }
+.task-editor .task-side h3,.task-side label span,.task-preview strong,.custom-rule>div,.note-tools {
+  display:flex; align-items:center; gap:7px; margin:0
+}
+.task-side h3 { font-size:15px }
+.task-side textarea { width:100%; padding:10px; resize:vertical; min-height:76px; border:1px solid #d5dfeb; border-radius:9px; font-weight:400 }
+.task-side .note-tools { font-size:13px; justify-content:space-between; flex-wrap:wrap }
+.task-side .note-tools label { display:flex; align-items:center; gap:6px }
+.workspace .task-side .note-tools input { flex:none; width:16px; height:16px; padding:0; accent-color:var(--blue) }
+.workspace .task-side .note-tools button { width:auto; margin-left:auto; background:transparent; color:var(--blue); font-size:13px }
+.workspace .task-side .note-tools button:disabled { color:#72819a; background:transparent }
+.custom-rule,.task-preview { padding:12px; background:#f2f6fd; border-radius:12px }
+.workspace .task-editor .custom-rule :is(input,select) { width:78px; height:36px; padding:6px; background:white }
+.custom-rule .rule-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; margin-top:10px }
+.workspace .task-editor .rule-days button { width:100%; min-height:32px; background:white; border:1px solid #d7e1f0; color:#3a6297; border-radius:8px }
+.workspace .task-editor .rule-days button[aria-pressed=true] { background:var(--blue); border-color:var(--blue); color:white }
+.task-preview strong { color:#295ca8; font-size:15px; overflow-wrap:anywhere }
+.task-preview li { display:flex; align-items:center; gap:10px; margin:10px 0; font-variant-numeric:tabular-nums }
+.task-preview li span { color:#685999; background:#ebe7fa; border-radius:6px; padding:4px 7px; font-size:12px; flex:none }
+.task-preview li:first-child span { background:#dbeaff; color:#275da7 }
+.task-preview small { display:block; color:#556780; font-size:12px }
+.task-preview p { color:#526b90; font-size:12px }
+.rule-error { color:#a93b22; background:#fff2eb; padding:10px; border-radius:8px }
+.task-editor .actions { position:sticky; bottom:-22px; padding:12px 0 16px; margin-bottom:-14px; background:white; border-top:1px solid var(--line) }
+@media(min-width:790px){
+  .workspace .task-editor.with-rule { width:min(810px,94vw) }
+  .task-editor.with-rule fieldset { grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.55fr); align-content:start }
+  .task-editor.with-rule fieldset>label:first-child,.task-editor.with-rule .span-all { grid-column:1/3 }
+  .task-editor.with-rule .task-side { grid-column:3; grid-row:1/7; padding-left:14px; border-left:1px solid var(--line) }
+}
+@media(max-width:789px){
+  .workspace .task-editor { padding:16px }
+  .workspace .task-editor fieldset { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
+  .workspace .task-editor :is(input,select) { padding:7px 4px }
+  .task-editor .actions { bottom:-16px; margin-bottom:-12px }
+  .task-editor .actions button { font-size:13px; padding:7px 5px }
+  .task-preview li { margin:6px 0 }
+  .task-preview li div { display:flex; flex-wrap:wrap; gap:3px 8px; align-items:center }
+}

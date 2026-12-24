@@ -1,7 +1,10 @@
+import type { Rule, Template } from './repeat'
 export const priorities = {high:'高',medium:'中',low:'低'}
 export type Fields = {
   tasks: {title:string, project_id:string|null, planned_on:string|null, due_on:string|null,
-    priority:keyof typeof priorities, completed_at:string|null}
+    priority:keyof typeof priorities, completed_at:string|null,
+    note?:string|null, repeat_rule?:Rule|null, occurrence_on?:string|null, series_id?:string|null,
+    previous_id?:string|null, carry?:Template|null}
   projects: {name:string, archived_at:string|null}
   events: {title:string, due_on:string, resolved_at:string|null}
   notes: {body:string}
@@ -19,7 +22,7 @@ export function fresh<K extends Table>(table:K,fields:Fields[K]):Row<K> {
   return {table,fields,id:crypto.randomUUID(),version:0,updated_at:''} as Row<K>
 }
 export function newTask(day:string|null,project_id:string|null=null) {
-  return fresh('tasks',{title:'',priority:'medium',planned_on:day,due_on:null,completed_at:null,project_id})
+  return fresh('tasks',{title:'',note:null,priority:'medium',planned_on:day,due_on:null,completed_at:null,project_id})
 }
 
 export function workDay(zone:string, instant:Date|string=new Date()) {

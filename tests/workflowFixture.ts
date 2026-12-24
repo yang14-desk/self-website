@@ -31,6 +31,12 @@ export async function isolated() {
       if (path==='is_site_owner') return send(true)
       if (req.method()==='POST') {
         const body=req.postDataJSON(),rpc=path==='write_owned'
+        if(path==='task_action') {
+          const {rows}=await db.query<{result:unknown}>('select task_action($1,$2,$3,$4,$5) as result',
+            [body.row_id,body.expected,body.action,JSON.stringify(body.changes),body.token])
+          control.lastWrite=Date.now()
+          return send(rows[0].result)
+        }
         if (!rpc && (!tables.includes(path) || Object.keys(body).some(k=>!/^\w+$/.test(k)))) return route.abort()
         const keys=Object.keys(body)
         const {rows}=await db.query<{result:unknown}>(rpc?'select write_owned($1,$2,$3,$4) as result':

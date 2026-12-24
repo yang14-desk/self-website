@@ -84,3 +84,8 @@
   .cal-switch button { width:26px }
   .cal-bar > button { min-width:21px }
 }
+.home-calendar i.forecast-mark { width:7px; height:7px; background:#ede9ff; border:1.5px solid #a59ad9 }
+.cal-days [aria-pressed=true] i.forecast-mark { background:transparent; border-color:#ede4ff }
+.cal-agenda .cal-forecast { background:#f6f4ff; border-radius:7px; padding:6px; margin:3px 0; color:#64598c }
+.cal-forecast small { color:#685999 }
+.cal-summary > button:first-child { text-align:left; line-height:1.4 }

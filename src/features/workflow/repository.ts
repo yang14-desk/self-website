@@ -1,10 +1,11 @@
+import {template,type Command} from './repeat'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { type Fields, type Row, type Table, type Snapshot } from './model'
 
-type Result = {status:'saved'|'conflict', row:Row} | {status:'missing'|'deleted', row:null}
+type Result = ({status:'saved'|'conflict', row:Row} | {status:'missing'|'deleted', row:null}) & {added?:Row<'tasks'>,removed?:string}
 export interface Repository {
   load(signal:AbortSignal):Promise<Snapshot>
-  write(row:Row,remove:boolean,signal:AbortSignal):Promise<Result>
+  write(row:Row,remove:boolean,signal:AbortSignal,command?:Command):Promise<Result>
 }
 
 // 游标翻页，不能以短页为结束依据。数量前后不一致或页不完整时保留上轮快照。
@@ -78,7 +79,26 @@ export function repository(client:SupabaseClient, invalidate:()=>void):Repositor
       ])
       return {tasks,projects,events,notes}
     },
-    async write(row,remove,signal) {
+    async write(row,remove,signal,command) {
+      if(row.table==='tasks'&&command) {
+        const changes={...template(row.fields),repeat_rule:row.fields.repeat_rule??null}
+        const {data,error}=await client.rpc('task_action',{
+          row_id:row.id,expected:row.version,changes,...command,
+        }).abortSignal(signal)
+        check(error)
+        if(data?.status==='missing') return {status:'missing',row:null}
+        const saved=data?.row?decode('tasks',data.row):null
+        if(saved&&saved.id!==row.id) throw Error('任务不匹配')
+        if(data?.status==='conflict'&&saved) return {status:'conflict',row:saved}
+        const extra={added:data?.added?decode('tasks',data.added):undefined,removed:data?.removed}
+        if(data?.status==='deleted'&&!saved) return {status:'deleted',row:null,...extra}
+        if(data?.status==='saved'&&saved) return {status:'saved',row:saved,...extra}
+        throw Error('系列写入未确认')
+      }
+      if(row.table==='tasks') {
+        const {completed_at}=row.fields
+        row={...row,fields:{...template(row.fields),completed_at}}
+      }
       if (!row.version && !remove) return insert(row,signal)
       const {data,error}=await client.rpc('write_owned',{
         target:row.table,row_id:row.id,expected:row.version,changes:remove?null:row.fields,

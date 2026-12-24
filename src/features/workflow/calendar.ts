@@ -1,3 +1,4 @@
+import {between,following,nextDate,occurrence} from './repeat'
 import type { Snapshot } from './model'
 
 // 计划日和截止日都是自然日。UTC 仅用于日历运算，不转换账号工作时区。
@@ -27,8 +28,8 @@ export function calendarDays(page:string,weekly:boolean) {
   })
 }
 
-export type Entry={id:string,title:string,kind:'计划'|'截止'|'计划并截止'|'事件'}
-export function calendarIndex({tasks,events}:Pick<Snapshot,'tasks'|'events'>) {
+export type Entry={id:string,title:string,forecast?:boolean,kind:'计划'|'截止'|'计划并截止'|'事件'}
+export function calendarIndex({tasks,events}:Pick<Snapshot,'tasks'|'events'>,range?:{days:(string|null)[],today:string}) {
   const index=new Map<string,Entry[]>()
   function add(day:string,item:Entry) {
     const list=index.get(day)
@@ -44,9 +45,33 @@ export function calendarIndex({tasks,events}:Pick<Snapshot,'tasks'|'events'>) {
   for(const {id,fields:f} of events) {
     if(!f.resolved_at) add(f.due_on,{id:'event:'+id,title:f.title,kind:'事件'})
   }
+  if(range) {
+    const days=range.days.filter((day):day is string=>!!day)
+    const first=days[0],last=days.at(-1)
+    if(!first||!last) return index
+    for(const {id,fields:f} of tasks) {
+      if(f.completed_at||!f.repeat_rule) continue
+      const start=following(f,range.today)
+      if(!start||start>last) continue
+      const t=f.carry??f
+      const offset=t.planned_on&&t.due_on?between(t.planned_on,t.due_on):0
+      // 两个区间分别投影，长截止间隔也只扫描可见天数。
+      for(const day of days) {
+        if(day<range.today) continue
+        for(const anchor of offset?[day,moveDays(day,-offset)]:[day]) {
+          if(anchor<start||nextDate(f.repeat_rule,anchor)!==anchor) continue
+          const item=occurrence(f,anchor)
+          if(item.planned_on!==day&&item.due_on!==day) continue
+          const kind=item.planned_on===day?(item.due_on===day?'计划并截止':'计划'):'截止'
+          add(day,{id:'forecast:'+id+':'+anchor,title:item.title,kind,forecast:true})
+        }
+      }
+    }
+  }
   return index
 }
 export function counts(list:Entry[]) {
+  list=list.filter(entry=>!entry.forecast)
   const plans=list.filter(entry=>entry.kind==='计划').length
   return {plans,due:list.length-plans}
 }
