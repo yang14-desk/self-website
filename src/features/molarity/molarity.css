@@ -1,0 +1,76 @@
+nav .mol-trigger {
+  display:flex; align-items:center; gap:11px; width:100%; min-height:43px;
+  margin:3px 0; padding:8px 13px; border-radius:10px; font-size:14px; color:#445064;
+}
+nav .mol-trigger:hover { background:#edf0f6 }
+html:has(.molarity[open]) { overflow:hidden }
+.molarity {
+  --pad:26px; margin:auto; padding:var(--pad); width:min(460px, calc(100% - 24px));
+  max-width:none; max-height:calc(100dvh - 32px); overflow:auto; overscroll-behavior:contain;
+  border:0; border-radius:20px; color:#1d293b; background:white;
+  box-shadow:0 24px 80px #0e244635; font-size:14px;
+}
+.molarity::backdrop { background:#12234061; backdrop-filter:blur(3px) }
+.mol-heading, .mol-actions, .molarity button, .mol-control, .mol-icon {
+  display:flex; align-items:center; gap:8px;
+}
+.mol-icon, .molarity button { justify-content:center; border-radius:10px }
+.mol-heading { gap:13px }
+.mol-heading p { color:#60718a; font-size:13px; margin-top:3px }
+.mol-icon { width:46px; height:46px; color:var(--blue); background:#e9f1fe; border-radius:14px }
+.mol-heading button { margin-left:auto; align-self:flex-start; width:32px; height:32px; color:#66768d }
+.mol-formula {
+  margin:22px 0 18px; text-align:center; padding:12px 8px; border-radius:10px;
+  color:#315e9f; background:#f0f5fd; font-size:14px; font-weight:500;
+}
+.molarity form {
+  display:block; width:100%; height:auto; padding:0; margin:0; box-shadow:none;
+}
+.molarity form button { width:auto; height:auto; background:transparent; color:var(--blue); font-size:14px }
+.molarity button:hover { background:#e9f1fc }
+.mol-field {
+  display:grid; grid-template-columns:108px minmax(0,1fr); align-items:center;
+  row-gap:5px; margin-top:14px;
+}
+.mol-field label { font-weight:500 }
+.mol-field small { color:#61728b; margin-left:5px }
+.mol-control { border:1px solid #ced9e8; border-radius:10px; height:46px; gap:0 }
+.mol-control:focus-within { border-color:var(--blue); box-shadow:0 0 0 3px #386cbd19 }
+.mol-control input {
+  border:0; width:100%; padding:0 13px; height:100%; font-size:16px;
+  font-variant-numeric:tabular-nums; outline:none;
+}
+.mol-control > span,.mol-unit { width:84px; flex:none; border-left:1px solid #dce3ed }
+.mol-control > span { text-align:center; color:#61728b }
+.mol-unit { position:relative; color:#315fa9 }
+.mol-unit select { appearance:none; width:100%; padding:0 12px; font-weight:500 }
+.mol-unit svg { position:absolute; right:10px; top:50%; transform:translateY(-50%); pointer-events:none }
+.mol-field[data-target=true] .mol-control { border-color:#91b1df; background:#f7faff }
+.mol-field[data-target=true] label,.mol-field[data-target=true] input::placeholder { color:#315fa9 }
+.mol-field:has([aria-invalid=true]) .mol-control { border-color:#bf5144 }
+#mol-error { grid-column:2; color:#ac3526; font-size:13px }
+.mol-result {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; align-items:center; margin-top:20px;
+  padding:14px 16px; border-radius:12px; background:#eff6ff; color:#254d87; overflow-wrap:anywhere;
+}
+.mol-result strong { font-size:24px; display:block; font-weight:650; user-select:all }
+.molarity .mol-result button { padding:8px; font-size:13px; gap:5px }
+.mol-result p { grid-column:1 / -1; font-size:13px; color:#506681 }
+.mol-actions { margin-top:24px; gap:12px }
+.molarity .mol-actions button { flex:1; height:44px; border:1px solid #d5dfeb; color:#445064; font-size:15px }
+.molarity .mol-actions button[type=submit] { flex:1.6; color:white; border-color:transparent; background:var(--blue) }
+.molarity .mol-actions button[type=submit]:hover { background:#28599e }
+@media(max-width:440px) {
+  .molarity { --pad:16px }
+  .mol-icon { display:none }
+  .mol-heading { gap:4px }
+  .mol-heading p,.mol-formula { font-size:12px }
+  .mol-field { grid-template-columns:84px minmax(0,1fr); font-size:13px }
+  .mol-field small { display:none }
+  .mol-control input { padding:0 8px }
+  .mol-control > span,.mol-unit { width:68px }
+  .mol-unit select { padding:0 7px }
+  .mol-unit svg { right:5px }
+  .mol-result { padding:12px }
+  .mol-result strong { font-size:20px }
+}

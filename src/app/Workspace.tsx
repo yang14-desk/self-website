@@ -3,6 +3,7 @@ import type { Publisher } from '../features/bookmarks/publishing'
 import { Manager } from '../features/bookmarks/Manager'
 import { Modal } from '../features/bookmarks/Editor'
 import { Focus, useFocus } from '../features/focus/Focus'
+import { Molarity } from '../features/molarity/Molarity'
 import type { Durations } from '../features/focus/clock'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { BookOpen, BookMarked, ChevronRight, CircleUserRound, House, ListChecks, LogOut, Menu, StickyNote, Timer, X } from 'lucide-react'
@@ -19,7 +20,7 @@ import './workspace.css'
 
 const links = [
   ['#/', '首页', House], ['#/bookmarks','收藏夹',BookMarked], ['#/tasks','任务',ListChecks],
-  ['#/notes','便签',StickyNote], ['#/focus','专注',Timer], ['#/account','账号',CircleUserRound],
+  ['#/notes','便签',StickyNote], ['#/focus','专注',Timer],
 ] as const
 
 type Props = {
@@ -43,6 +44,7 @@ function Resources({zone,home,provider,model,review,reviewed}:{zone?:string,home
 export default function Workspace({repo,signal,modified,label,exit,account,zone,provider,minutes,scope,timerKey,publisher,canExit}:Props) {
   const [route, go] = useState(ownerRoute(location.hash))
   const [open,toggle] = useState(false)
+  const menu = useRef<HTMLButtonElement>(null)
   const model=useDrafts(scope,signal,publisher)
   const [leaving,ask]=useState(false)
   const [review,reviewing]=useState(false)
@@ -84,7 +86,7 @@ export default function Workspace({repo,signal,modified,label,exit,account,zone,
   const brand = <a className="brand" href="#/" onClick={()=>toggle(false)}><span><BookOpen size={22}/></span>楊的工作台</a>
   const privateView=home || taskPage || route==='#/deadlines' || route==='#/notes'
   return <DirtyContext.Provider value={mark}><div className="workspace">
-    <header>{brand}<button aria-expanded={open} aria-label="打开侧栏" onClick={()=>toggle(true)}><Menu/></button></header>
+    <header>{brand}<button ref={menu} aria-expanded={open} aria-label="打开侧栏" onClick={()=>toggle(true)}><Menu/></button></header>
     {open && <button className="shade" aria-label="关闭导航" onClick={()=>toggle(false)}/>}
     <aside className={open?'open':''}>
       <div className="flex items-center justify-between">{brand}
@@ -94,6 +96,8 @@ export default function Workspace({repo,signal,modified,label,exit,account,zone,
         {links.map(([href,name,Icon])=><a key={href} href={href}
           aria-current={href===route || (href==='#/tasks' && (taskPage || route==='#/deadlines'))?'page':undefined}>
           <Icon/>{name}</a>)}
+        <Molarity key={route} menu={menu}/>
+        <a href="#/account" aria-current={route==='#/account'?'page':undefined}><CircleUserRound/>账号</a>
       </nav>
       <footer><p>{label ?? '站主已登录'}</p><button disabled={model.busy} onClick={async()=>{
         if (canExit ? !canExit() : pending.current.size && !confirm('放弃尚未保存的修改并退出？')) return
