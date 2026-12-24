@@ -58,7 +58,7 @@ export function formula(target: Field = 'mass') {
   return labels[target] + ' = ' + expression(target, labels)
 }
 
-export type Result = { target: Field, value: string, detail: string }
+export type Result = { target: Field, amount: string, value: string, detail: string }
 export type Issue = { field: Field, message: string }
 export function calculate(inputs: Inputs): Result | Issue {
   const numbers = { mass: 0, mw: 0, concentration: 0, volume: 0 }
@@ -90,8 +90,9 @@ export function calculate(inputs: Inputs): Result | Issue {
   numbers[target] = base
   for (const key of fields) display[key] = format(numbers[key]) + ' ' + symbols[key]
   const rounded = fields.some(key => Number(format(numbers[key])) !== numbers[key])
+  const amount = format(value)
   return {
-    target, value: format(value) + ' ' + units[target][unit],
+    target, amount, value: amount + ' ' + units[target][unit],
     detail: expression(target, display) + (rounded ? ' ≈ ' : ' = ') + display[target],
   }
 }

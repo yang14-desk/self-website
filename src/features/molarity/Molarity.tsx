@@ -100,12 +100,16 @@ export function Molarity({ menu }: { menu: RefObject<HTMLButtonElement | null> }
           {fields.map(key => {
             const entry = inputs[key]
             const issue = error?.field === key
+            // 只投影结果，保留求解目标的空输入，避免再次计算时变成四项全填。
+            const computed = result?.target === key
             return <div className="mol-field" key={key} data-target={key === target}>
               <label htmlFor={'mol-' + key}>{names[key]}{key === 'mw' && <small aria-hidden="true">MW</small>}</label>
               <div className="mol-control">
                 <input id={'mol-' + key} inputMode="decimal" spellCheck={false}
                   aria-invalid={issue} aria-describedby={issue ? 'mol-error' : undefined}
-                  placeholder={key === target ? '待计算' : ''} value={entry.text}
+                  placeholder={key === target && !computed ? '待计算' : ''}
+                  value={computed ? result.amount : entry.text}
+                  onFocus={e => { if (computed) e.currentTarget.select() }}
                   onChange={e => update({ ...inputs, [key]: { text: e.target.value, unit: entry.unit } })}/>
                 {key === 'mw' ? <span>g/mol</span> :
                   <div className="mol-unit">

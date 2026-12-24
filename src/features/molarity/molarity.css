@@ -46,6 +46,7 @@ html:has(.molarity[open]) { overflow:hidden }
 .mol-unit select { appearance:none; width:100%; padding:0 12px; font-weight:500 }
 .mol-unit svg { position:absolute; right:10px; top:50%; transform:translateY(-50%); pointer-events:none }
 .mol-field[data-target=true] .mol-control { border-color:#91b1df; background:#f7faff }
+.mol-field[data-target=true] input:not(:placeholder-shown) { color:#254d87; font-weight:650 }
 .mol-field[data-target=true] label,.mol-field[data-target=true] input::placeholder { color:#315fa9 }
 .mol-field:has([aria-invalid=true]) .mol-control { border-color:#bf5144 }
 #mol-error { grid-column:2; color:#ac3526; font-size:13px }
