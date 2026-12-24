@@ -108,7 +108,7 @@ for (const width of [1366,360]) {
     await launch.click()
     if (width===360) await expect(page.locator('aside')).toBeHidden()
     await expect(modal.getByLabel('质量',{exact:true})).toBeFocused()
-    await modal.getByLabel('摩尔质量',{exact:true}).fill('500')
+    await modal.getByRole('textbox',{name:'摩尔质量',exact:true}).fill('500')
     await modal.getByLabel('摩尔浓度',{exact:true}).fill('10')
     await modal.getByLabel('溶液终体积',{exact:true}).fill('2')
     await modal.getByRole('button',{name:'计算',exact:true}).click()
