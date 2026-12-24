@@ -29,6 +29,11 @@ begin
       if exists(select from public.tasks t where t.id=row_id and t.owner_id=caller and t.series_id is not null) then
         return jsonb_build_object('status','conflict','row',(select to_jsonb(t) from public.tasks t where t.id=row_id));
       end if;
+      -- v1.2.0 回传全部列。仅兼容普通任务的空系列字段，非空值仍由白名单拒绝。
+      if jsonb_typeof(changes)='object' then
+        changes:=changes-array(select k from unnest(array['repeat_rule','occurrence_on','series_id','previous_id','carry']) k
+          where changes->k='null'::jsonb);
+      end if;
     end if;
     if changes is null then$guard$);
 end;

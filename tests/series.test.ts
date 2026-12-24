@@ -30,6 +30,10 @@ test('升级旧库、受限角色、并发推进、重放、恢复、临时改�
     }
     await db.exec(asOwner)
     expect((await db.query('select title,note,series_id from tasks')).rows).toEqual([{title:'旧任务',note:null,series_id:null}])
+    // v1.2.0 会将读取到的全部业务列原样发回，新加入的系列列均为空。
+    const oldWrite=()=>db.query("select write_owned('tasks',id,version,(to_jsonb(t)-array['id','owner_id','created_at','updated_at','version'])||jsonb_build_object('title','旧页编辑'))->>'status' s from tasks t")
+    expect((await oldWrite()).rows).toEqual([{s:'updated'}])
+    await expect(db.exec("select write_owned('tasks',id,version,jsonb_build_object('series_id',gen_random_uuid())) from tasks")).rejects.toThrow('invalid_fields')
     const action=async(id:string,v:number,name:string,changes:unknown=null,token=crypto.randomUUID())=>
       (await db.query<{r:Response}>('select task_action($1,$2,$3,$4,$5) r',[id,v,name,JSON.stringify(changes),token])).rows[0].r
     const id=crypto.randomUUID()
