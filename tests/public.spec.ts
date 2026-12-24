@@ -94,6 +94,42 @@ test('T02 空输入、回车、点击、四个平台和特殊字符', async ({ p
   await expect(input).toHaveValue('')
 })
 
+for (const width of [1366,360]) {
+  test('访客免登录本地计算、换算及切页清理 '+width, async ({page})=>{
+    await page.setViewportSize({width,height:width===360?640:768})
+    const menu=page.getByLabel('打开侧栏')
+    const launch=page.getByRole('button',{name:'摩尔浓度计算器'})
+    const modal=page.getByRole('dialog',{name:'摩尔浓度计算器'})
+    const requests:string[]=[]
+    page.on('request',r=>{
+      if (['xhr','fetch'].includes(r.resourceType())) requests.push(r.url())
+    })
+    if (width===360) await menu.click()
+    await launch.click()
+    if (width===360) await expect(page.locator('aside')).toBeHidden()
+    await expect(modal.getByLabel('质量',{exact:true})).toBeFocused()
+    await modal.getByLabel('摩尔质量',{exact:true}).fill('500')
+    await modal.getByLabel('摩尔浓度',{exact:true}).fill('10')
+    await modal.getByLabel('溶液终体积',{exact:true}).fill('2')
+    await modal.getByRole('button',{name:'计算',exact:true}).click()
+    await expect(modal.locator('#mol-mass')).toHaveValue('10')
+    await expect(modal.locator('strong')).toHaveText('10 mg')
+    await modal.getByLabel('质量单位').selectOption({label:'g'})
+    await expect(modal.locator('#mol-mass')).toHaveValue('0.01')
+    await expect(modal.locator('strong')).toHaveText('0.01 g')
+    expect(await modal.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true)
+    await page.keyboard.press('Escape')
+    await expect(width===360?menu:launch).toBeFocused()
+    if (width===360) await menu.click()
+    await page.locator('nav').getByText('常用网站',{exact:true}).click()
+    if (width===360) await menu.click()
+    await launch.click()
+    await expect(modal.locator('#mol-mw')).toHaveValue('')
+    await expect(page.locator('.workspace,.mol-result')).toHaveCount(0)
+    expect(requests).toEqual([])
+  })
+}
+
 test('桌面和窄屏无横向溢出，移动导航可用', async ({ page }) => {
   for (const [width, height] of [[1366,768],[1920,1080],[390,844],[320,640]]) {
     await page.setViewportSize({width,height})

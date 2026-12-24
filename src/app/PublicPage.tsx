@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Atom, BookOpen, BookOpenText, Boxes, Database, Dna, FlaskConical, Folder, Layers3,
   LayoutGrid, LogIn, Menu, Star, Wrench, X, type LucideIcon } from 'lucide-react'
 import { useCatalog } from './useCatalog'
 import { Search } from '../features/search/Search'
 import { Collection } from '../features/bookmarks/Collection'
+import { Molarity } from '../features/molarity/Molarity'
 
 const icons = new Map<string, LucideIcon>([
   ['database', Database], ['resource', BookOpenText], ['sequence', Dna], ['protein', Atom],
@@ -14,6 +15,7 @@ export function PublicPage({signIn, message}: {signIn?:()=>void, message?:string
   const {data, failed, load} = useCatalog()
   const [route, navigate] = useState(location.hash)
   const [mobile, toggle] = useState(false)
+  const menu = useRef<HTMLButtonElement>(null)
   const [login, setLogin] = useState(false)
   useEffect(() => {
     function change() {
@@ -40,20 +42,23 @@ export function PublicPage({signIn, message}: {signIn?:()=>void, message?:string
     <span><BookOpen size={22}/></span>楊的工作台
   </a>
   return <>
-    <header>{brand}<button aria-expanded={mobile} aria-label="打开侧栏" onClick={() => toggle(true)}><Menu/></button></header>
+    <header>{brand}<button ref={menu} aria-expanded={mobile} aria-label="打开侧栏" onClick={() => toggle(true)}><Menu/></button></header>
     {mobile && <button aria-label="关闭导航" className="shade" onClick={() => toggle(false)}/>}
     <aside className={mobile ? 'open' : ''}>
       <div className="flex items-center justify-between">{brand}
         <button className="close" aria-label="收起侧栏" onClick={() => toggle(false)}><X/></button>
       </div>
       <nav aria-label="收藏导航" onClick={event => {
-        const link = (event.target as Element).closest('a')
+        const target = event.target as Element
+        if (target.closest('button[aria-haspopup="dialog"]')) toggle(false)
+        const link = target.closest('a')
         if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
         navigate(link.hash)
         toggle(false)
       }}>
         <a href="#/favorites" aria-current={active === '#/favorites' ? 'page' : undefined}><Star/>常用网站</a>
         <a href="#/" aria-current={active === '#/' ? 'page' : undefined}><LayoutGrid/>全部收藏<span>{data?.bookmarks.length}</span></a>
+        <Molarity key={route} menu={menu}/>
         <h3>收藏分类</h3>
         {links.map(({ href, name, Icon, count }) =>
           <a key={href} href={href} aria-current={active === href ? 'page' : undefined}>
