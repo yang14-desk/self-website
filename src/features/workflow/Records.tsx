@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { CalendarDays, ChevronRight, Clock3, Plus, X } from 'lucide-react'
 import { taskViews } from '../../app/routes'
 import { countdown, deadlines, fresh, newTask, priorities, taskLists, type Row, type Task } from './model'
+import { HomeCalendar } from './HomeCalendar'
 import { useDraft } from './Draft'
 import type { Workflow } from './useWorkflow'
 
@@ -155,15 +156,7 @@ export function Records({flow,route}:{flow:Workflow,route:string}) {
   const open:Open=(row,immediate)=>{
     if (!selection) {setSaved(false);select({row,immediate})}
   }
-  return <>
-    {home && <section className="today">
-      <div className="row"><h1>{date}</h1><span role="status">{lists.progress}</span></div>
-      <QuickTask flow={flow}/>
-    </section>}
-    {!home && <div className="views">{Object.entries({...taskViews,'#/deadlines':'截止日期'}).map(([hash,name])=>
-      <a key={hash} href={hash} aria-current={route===hash?'page':undefined}>{name}</a>)}</div>}
-    {selection && <Editor flow={flow} selection={selection} close={ok=>{select(undefined);setSaved(!!ok)}}/>}
-    {route!=='#/deadlines' && <section className="panel task-list">
+  const taskList=route!=='#/deadlines' && <section className="panel task-list">
       <div className="row"><h2>{home?'今日任务':taskViews[route as keyof typeof taskViews]}</h2>
         {home?<a className="more" href="#/tasks/all">全部任务<ChevronRight/></a>:projects?
           <button className="primary" onClick={()=>open(fresh('projects',{name:'',archived_at:null}))}>新建课题</button>:
@@ -184,7 +177,19 @@ export function Records({flow,route}:{flow:Workflow,route:string}) {
         {!!unscheduled.length && <><h3>待安排</h3><TaskRows rows={unscheduled} home={home} flow={flow} open={open}/></>}
         {!rows.length && <p>暂无任务</p>}
       </>}
-    </section>}
+    </section>
+  return <>
+    {!home && <div className="views">{Object.entries({...taskViews,'#/deadlines':'截止日期'}).map(([hash,name])=>
+      <a key={hash} href={hash} aria-current={route===hash?'page':undefined}>{name}</a>)}</div>}
+    {selection && <Editor flow={flow} selection={selection} close={ok=>{select(undefined);setSaved(!!ok)}}/>}
+    {home?<div className="home-plan">
+      <section className="today">
+        <div className="row"><h1>{date}</h1><span role="status">{lists.progress}</span></div>
+        <QuickTask flow={flow}/>
+      </section>
+      {taskList}
+      <HomeCalendar flow={flow}/>
+    </div>:taskList}
     {(home || route==='#/deadlines') && <Due home={home} flow={flow} open={open}/>}
     <div className="sync result" aria-live="polite">{saved?'已同步':selection?.immediate?'正在处理…':''}</div>
   </>

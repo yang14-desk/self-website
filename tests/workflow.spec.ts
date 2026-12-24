@@ -440,3 +440,61 @@ test('T07 一分钟实钟、暂停刷新、双标签提醒、另一环境只同�
   }))).toBe(0)
   await b.close()
 })
+
+test('P7 隔离写入、失败重试、同日去重与跨端刷新',async({page,baseURL,browser})=>{
+  const other=await browser.newPage({timezoneId:'America/New_York'})
+  try {
+    await server.db.query("insert into events(title,due_on) values ('演示事件',$1)",[date(1)])
+    await server.db.query("insert into tasks(title,planned_on,due_on) values ('同日演示',$1,$1)",[date(1)])
+    await server.login(page,baseURL!)
+    await server.login(other,baseURL!)
+    const day=(p:Page)=>p.locator('[data-day="'+date(1)+'"]')
+    const calendar=page.locator('.home-calendar')
+    const input=calendar.getByLabel('选中日期的任务标题')
+    await expect(day(page)).toHaveAccessibleName(/计划 0，截止 2/)
+    await day(page).dblclick()
+    await expect(calendar.locator('.cal-agenda div')).toHaveCount(2)
+    await expect(calendar.locator('.cal-agenda')).toContainText('计划并截止')
+    const api='**/rest/v1/tasks*'
+    let firstId=''
+    await page.route(api,async route=>{
+      if(route.request().method()!=='POST') return route.fallback()
+      firstId=route.request().postDataJSON().id
+      await route.fulfill({status:400,json:{code:'test'}})
+    })
+    await input.fill('明日演示')
+    await input.press('Enter')
+    await expect(calendar.locator('.sync')).toContainText('保存失败')
+    expect(firstId).toBeTruthy()
+    await input.press('Escape')
+    await day(page).dblclick()
+    await expect(input).toHaveValue('明日演示')
+    await page.unroute(api)
+    let release!:()=>void
+    const held=new Promise<void>(resolve=>{release=resolve})
+    await page.route(api,async route=>{
+      if(route.request().method()==='POST') await held
+      await route.fallback()
+    })
+    await calendar.getByText('重试').click()
+    await expect(input).toHaveAttribute('readonly','')
+    await input.press('Enter')
+    await input.press('Escape')
+    await calendar.getByLabel('下一个月').click()
+    release()
+    await expect.poll(async()=> (await server.db.query("select id,planned_on::text,due_on,priority from tasks where title='明日演示'")).rows)
+      .toEqual([{id:firstId,planned_on:date(1),due_on:null,priority:'medium'}])
+    await focus(other)
+    await expect(day(other)).toHaveAccessibleName(/计划 1，截止 2/)
+    await day(other).dblclick()
+    await expect(other.locator('.cal-agenda')).toContainText('明日演示')
+    await expect(other.locator('.task-list')).not.toContainText('明日演示')
+    await calendar.getByText('今天',{exact:true}).click()
+    await expect(day(page)).toHaveAccessibleName(/计划 1，截止 2/)
+    await day(page).dblclick()
+    await expect(input).toHaveValue('')
+    await input.press('Escape')
+    await page.reload()
+    await expect(day(page)).toHaveAccessibleName(/计划 1，截止 2/)
+  } finally { await other.close() }
+})
