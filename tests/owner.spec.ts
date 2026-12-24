@@ -83,7 +83,7 @@ for (const width of [1366,1920,360]) {
   test('计算器手填、断网、单位、复制与键盘 '+width,async ({page,context}, info)=>{
     await page.setViewportSize({width,height:width===1920?1080:width===360?640:768})
     await page.goto('./')
-    const menu=page.getByLabel('打开侧栏')
+    const menu=page.locator('.workspace').getByLabel('打开侧栏')
     const launch=page.getByRole('button',{name:'摩尔浓度计算器'})
     const modal=page.getByRole('dialog',{name:'摩尔浓度计算器'})
     if (width===360) await menu.click()
