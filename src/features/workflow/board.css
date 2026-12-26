@@ -58,8 +58,8 @@ main:not(.desk) .research:has(.task-board) { max-width:1360px }
 .board-row input:checked { background:var(--blue); border-color:var(--blue) }
 .board-row input:checked::before { content:''; width:6px; height:10px; transform:translateY(-1px) rotate(45deg); border:solid white; border-width:0 2px 2px 0 }
 .board-row input:checked+button { color:var(--muted) }
-.board-row select { padding:4px 6px; border-radius:7px; font-size:12px; height:30px; background:#f3f5f7; color:#5c7087 }
-.board-row select option { background:white; color:#253955 }
+.board-row>select { padding:4px 6px; border-radius:7px; font-size:12px; height:30px; background:#f3f5f7; color:#5c7087 }
+.board-row>select option { background:white; color:#253955 }
 .row-more { display:grid; place-items:center; color:#617796; width:34px; height:34px; border-radius:8px }
 .row-more:hover { background:#e1ebfa }
 .task-meta { grid-column:2/-1; flex-wrap:wrap; gap:4px 13px; color:#607590; font-size:12px; overflow-wrap:anywhere }
@@ -84,6 +84,12 @@ main:not(.desk) .research:has(.task-board) { max-width:1360px }
 .task-menu p { max-height:72px; overflow:auto; overflow-wrap:anywhere; font-size:13px }
 .task-menu legend { margin:15px 0 8px }
 .task-menu .row { gap:5px }
+.workspace .task-menu fieldset { display:grid; grid-template-columns:minmax(0,1fr); gap:12px }
+.workspace .task-menu fieldset .row { margin:0; flex-wrap:nowrap }
+.workspace .task-menu fieldset input { width:auto; height:40px; flex:1; padding:7px 5px }
+.task-menu fieldset button { flex:none }
+.task-menu label select { height:40px; background:white }
+.task-menu .actions button { min-height:38px }
 .task-menu .actions { border-top:1px solid var(--line); padding-top:12px; margin-top:20px }
 .board-list .board-add .quick-options { display:inline-flex; gap:5px; align-items:center }
 @container (max-width:535px) {
@@ -117,7 +123,8 @@ main:not(.desk) .research:has(.task-board) { max-width:1360px }
   .daily progress { display:none }
   .workspace .board-editor fieldset { grid-template-columns:minmax(0,1fr) }
   .workspace .board-editor.with-rule fieldset>label,.workspace .board-editor.with-rule fieldset .span-all { grid-column:1/-1 }
-  .board-row select { padding-inline:1px; font-size:11px }
+  .board-row>select { padding-inline:1px; font-size:11px }
   .task-menu fieldset button { padding:6px }
+  .workspace .task-menu { padding:15px }
   .board-row .record-title { font-size:14px }
 }
