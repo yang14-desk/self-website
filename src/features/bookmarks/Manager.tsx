@@ -3,16 +3,17 @@ import { useEffect, useState } from 'react'
 import type { Catalog } from '../../../shared/bookmarks'
 import { Collection } from './Collection'
 import { Editor, Modal } from './Editor'
-import { changes, compare, groups, merge, same, type Base, type Choices, type Draft } from './draft'
+import { favoriteChanges, changes, compare, groups, merge, same, type Base, type Choices, type Draft } from './draft'
 import type { Drafts } from './useDrafts'
 import './manager.css'
 
 function Difference({base,work}:{base:Catalog,work:Catalog}) {
-  return <>{groups.map(group=>{
-    const {added,changed,deleted}=changes(base,work,group)
+  const impact=favoriteChanges(base,work)
+  return <>{impact && <p className="sort-impact">{impact}</p>}{groups.map(group=>{
+    const {added,changed,deleted,reordered,contentCount}=changes(base,work,group)
     return <details key={group}>
-      <summary>{group==='categories'?'分类':'收藏'}　新增 {added.length} · 修改 {changed.length} · 删除 {deleted.length}</summary>
-      <pre>{JSON.stringify({新增:added,修改:changed.map(row=>({原:base[group].find(x=>x.id===row.id),现:row})),删除:deleted},null,2)}</pre>
+      <summary>{group==='categories'?'分类':'收藏'}　新增 {added.length} · 内容修改 {contentCount} · 删除 {deleted.length}{reordered?' · 顺序已调整':changed.length>contentCount?' · 序号有变化':''}</summary>
+      <pre>{JSON.stringify({新增:added,字段变化含排序:changed.map(row=>({原:base[group].find(x=>x.id===row.id),现:row})),删除:deleted},null,2)}</pre>
     </details>
   })}</>
 }
@@ -64,7 +65,7 @@ export function Manager({zone,model,data,review,reviewed}:{zone?:string,model:Dr
         </div>
       </div>
       {!model.connected && <p>本机演示使用示例基线，无法提交到仓库。</p>}
-      {warning && <div role="alert" className="conflict">{warning}<button onClick={model.retry}>重试保存</button></div>}
+      {warning && <div role="alert" className="conflict sort-warning">{warning}<button onClick={model.retry}>重试保存</button></div>}
       {message && <p aria-live="polite">{message}</p>}
       {draft && <>
         {model.connected && !enabled && ready && <p>仓库只读。可编辑和预览本机草稿，暂不支持发布。</p>}

@@ -1,3 +1,4 @@
+import { favorites } from './filter'
 import { parseCatalog, type Bookmark, type Catalog } from '../../../shared/bookmarks'
 
 export type Group='categories'|'bookmarks'
@@ -9,15 +10,41 @@ export type Draft={
 }
 export const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b)
 
-export function move(data:Catalog,group:Group,index:number,step:number) {
-  const copy=structuredClone(data)
-  const a=copy[group][index],b=copy[group][index+step]
-  if (!a || !b) return data
-  const order=a.order
-  a.order=b.order
-  b.order=order
-  return parseCatalog(copy)
+export type Scope=Group|'favorites'|{categoryId:string}
+export type Positions={group:Group,orders:Map<string,number>}
+
+export function inScope(data:Catalog,scope:Scope):Entry[] {
+  if (scope==='categories') return data.categories
+  if (scope==='bookmarks') return data.bookmarks
+  return data.bookmarks.filter(b=>scope==='favorites'?b.favorite:b.categoryId===scope.categoryId)
 }
+
+export function applyPositions(data:Catalog,{group,orders}:Positions) {
+  return parseCatalog({...data,[group]:data[group].map(item=>
+    orders.has(item.id)?{...item,order:orders.get(item.id)}:item)})
+}
+
+// before 是移除源行后的下一个 ID，null 表示追加。只分配当前范围已占用的序号。
+export function insert(data:Catalog,scope:Scope,id:string,before:string|null) {
+  const list=inScope(data,scope)
+  const from=list.findIndex(item=>item.id===id)
+  if (from<0) return
+  const sequence=list.slice()
+  const [source]=sequence.splice(from,1)
+  const to=before===null?sequence.length:sequence.findIndex(item=>item.id===before)
+  if (to<0 || to===from) return
+  sequence.splice(to,0,source)
+  const group:Group=scope==='categories'?'categories':'bookmarks'
+  const orders=new Map<string,number>()
+  const undo:Positions={group,orders:new Map()}
+  sequence.forEach((item,i)=>{
+    if (item.order===list[i].order) return
+    orders.set(item.id,list[i].order)
+    undo.orders.set(item.id,item.order)
+  })
+  return {work:applyPositions(data,{group,orders}),undo}
+}
+
 export function removeEntry(data:Catalog,item:Entry,to?:string):Catalog {
   if ('url' in item) return {...data,bookmarks:data.bookmarks.filter(b=>b.id!==item.id)}
   const used=data.bookmarks.some(b=>b.categoryId===item.id)
@@ -34,12 +61,28 @@ export function saveEntry(data:Catalog,item:Entry) {
   }
   return parseCatalog({...data,categories:[...data.categories.filter(c=>c.id!==item.id),item]})
 }
+export const entryName=(item:Entry)=>'title' in item?item.title:item.name
+
+export function favoriteChanges(base:Catalog,work:Catalog) {
+  const old=favorites(base.bookmarks),next=favorites(work.bookmarks)
+  const difference=(a:typeof old,b:typeof old)=>a.filter(x=>!b.some(y=>y.id===x.id)).map(entryName).join('、')
+  const added=difference(next,old),removed=difference(old,next)
+  if (added || removed) return [added && added+' 进入常用前 8 项',removed && removed+' 移出前 8 项'].filter(Boolean).join('，')
+  return same(old.map(b=>b.id),next.map(b=>b.id))?'':'常用前 8 项顺序已调整'
+}
+
 export function changes(base:Catalog,work:Catalog,group:Group) {
   const before=new Map<string,Entry>(base[group].map(e=>[e.id,e]))
   const after=new Map<string,Entry>(work[group].map(e=>[e.id,e]))
+  const common=base[group].filter(e=>after.has(e.id)).map(e=>e.id)
+  const sequence=work[group].filter(e=>before.has(e.id)).map(e=>e.id)
+  const content=({order,...rest}:Entry)=>rest
+  const modified=work[group].filter(e=>before.has(e.id) && !same(before.get(e.id),e))
   return {
+    reordered:!same(common,sequence),
+    contentCount:modified.filter(e=>!same(content(before.get(e.id)!),content(e))).length,
     added:work[group].filter(e=>!before.has(e.id)),
-    changed:work[group].filter(e=>before.has(e.id) && !same(before.get(e.id),e)),
+    changed:modified,
     deleted:base[group].filter(e=>!after.has(e.id)),
   }
 }

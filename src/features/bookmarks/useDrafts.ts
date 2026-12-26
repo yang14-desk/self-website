@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { updateLocal } from '../../app/device'
 import type { Catalog } from '../../../shared/bookmarks'
-import { same, type Base, type Draft } from './draft'
+import { applyPositions, same, type Base, type Draft, type Positions } from './draft'
 import type { Publisher } from './publishing'
 
 const changed=(draft:Draft)=>!same(draft.base.catalog,draft.work)
@@ -9,6 +9,7 @@ const fresh=(base:Base):Draft=>({base,work:base.catalog,revision:0,updated:0})
 
 export function useDrafts(scope:string,signal:AbortSignal,api?:Publisher) {
   const [draft,set]=useState<Draft>()
+  const [undo,remember]=useState<{revision:number,positions:Positions}>()
   const [ready,loaded]=useState(false)
   const [writable,allowPublish]=useState(false)
   const [verification,report]=useState('')
@@ -91,7 +92,7 @@ export function useDrafts(scope:string,signal:AbortSignal,api?:Publisher) {
 
   function open(data:Catalog) {
     return exclusive(async()=>{
-      if (draft && (draft.stamp || warning)) return
+      if (draft && (draft.stamp || warning || undo)) return
       tell('')
       if (!api) {set(fresh({catalog:data,blobSha:'demo',commitSha:'demo'}));return}
       const {online,publishEnabled,...base}=await api.read()
@@ -114,17 +115,25 @@ export function useDrafts(scope:string,signal:AbortSignal,api?:Publisher) {
         (current?'':' · 分支已有更新')+(matches?' · 线上版本与基线一致':online?' · 线上内容或版本有差异':' · 线上版本待核对'))
     })
   }
-  function edit(work:Catalog,base=draft!.base) {
-    return exclusive(async()=>{
-      if (latest && base!==latest) return
+  async function edit(work:Catalog,base=draft!.base,positions?:Positions) {
+    let saved=false
+    await exclusive(async()=>{
+      if (draft?.sending || (latest && base!==latest)) return
       const next={...draft!,work,base,conflict:undefined,revision:draft!.revision+1,updated:Date.now()}
+      remember(positions?{revision:next.revision,positions}:undefined)
       if (!next.target) tell('')
-      await persist(next)
+      saved=await persist(next)
     })
+    return saved
+  }
+  const canUndo=!!draft && undo?.revision===draft.revision && !latest && !draft.sending && !warning && !busy
+  function undoSort() {
+    if (canUndo && undo) return edit(applyPositions(draft.work,undo.positions))
   }
   function discard() {
     return exclusive(async()=>{
       if (!draft || draft.sending) throw Error()
+      remember(undefined)
       const clean={...draft,work:draft.base.catalog,conflict:undefined}
       if (!await persist(clean)) {set(draft);throw Error()}
       if (!draft.target) {set(undefined);tell('')}
@@ -168,6 +177,7 @@ export function useDrafts(scope:string,signal:AbortSignal,api?:Publisher) {
   function publish(snapshot:Draft) {
     return exclusive(async()=>{
       if (!api || !writable || snapshot!==draft || warning || draft.target || draft.sending || latest || !changed(draft)) return
+      remember(undefined)
       const pending={...draft,sending:draft.work}
       if (!await persist(pending)) return
       tell('正在提交…')
@@ -234,13 +244,14 @@ export function useDrafts(scope:string,signal:AbortSignal,api?:Publisher) {
     const stored=await readLocal().catch(()=>null)
     if (stored===null) {warn('无法核对本机草稿。');return false}
     if (stored && (changed(stored)||stored.sending)) {
+      remember(undefined)
       previous.current=stored.stamp
       set(stored)
       return false
     }
     return true
   }
-  return {ready,busy,draft,latest,run,online,warning,message,open,edit,discard,publish,check,beforeExit,
+  return {canUndo,undoSort,ready,busy,draft,latest,run,online,warning,message,open,edit,discard,publish,check,beforeExit,
     retry:()=>exclusive(async()=>{if (draft) await persist(draft); else await restore()}),
     dirty:!!draft && changed(draft),enabled:!!api && writable,connected:!!api,verification,verifyBase}
 }

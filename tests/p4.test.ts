@@ -1,7 +1,7 @@
 import { readonlyFunction,publishingFunction } from '../scripts/readonly-functions'
 import { describe,expect,it } from 'vitest'
 import { advance, remaining, initial, displayTime } from '../src/features/focus/clock'
-import { changes,compare,merge,move,removeEntry,saveEntry } from '../src/features/bookmarks/draft'
+import { changes,compare,merge,insert,removeEntry,saveEntry } from '../src/features/bookmarks/draft'
 import { handler } from '../supabase/functions/_shared/handler'
 import { mockGitHub } from './mockGitHub'
 
@@ -22,7 +22,7 @@ it('毫秒余量不随暂停时间减少，偏好改变不影响本轮，过期�
 
 it('按 ID 识别排序、删除、同时修改，冲突须逐项决定',()=>{
   const base=mockGitHub().state.repo.catalog
-  const local=move(base,'bookmarks',0,1)
+  const local=insert(base,'bookmarks',base.bookmarks[0].id,base.bookmarks[2].id)!.work
   const remote=removeEntry(base,base.bookmarks[0])
   const rows=compare(base,local,remote)
   expect(changes(base,local,'bookmarks').changed).toHaveLength(2)
