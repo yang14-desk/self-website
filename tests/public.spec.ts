@@ -17,6 +17,9 @@ test.beforeEach(async ({ page, context, baseURL }) => {
   })
   await page.goto('./')
   await expect(page.locator('.bookmark')).toHaveCount(catalog.bookmarks.length)
+  // 等待常用区首屏图片，避免把延迟加载误算为空搜索或筛选触发的请求。
+  await page.locator('.quick img').evaluateAll(items =>
+    Promise.all(items.map(item => (item as HTMLImageElement).decode())))
 })
 
 test('常用区图标不超出预留空间', async ({page}) => {
