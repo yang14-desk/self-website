@@ -2,13 +2,16 @@ import { useState } from 'react'
 import { ArrowUpRight, Search, SearchX, X } from 'lucide-react'
 import type { Bookmark, Catalog } from '../../../shared/bookmarks.ts'
 import { favorites, selectBookmarks } from './filter'
+import { bookmarkLogo } from './bookmarkLogo'
 import { SiteIcon } from './SiteIcon'
 
 function Link({ item, compact = false }: { item: Bookmark, compact?: boolean }) {
-  const host = new URL(item.url).hostname
+  const url = new URL(item.url)
+  const host = url.hostname
+  const logo = bookmarkLogo(url)
   return <a href={item.url} rel="noopener noreferrer" target="_blank" title={item.title}
             className={compact ? 'quick' : 'bookmark'}>
-    <SiteIcon host={host} title={item.title}/>
+    <SiteIcon key={logo ?? host} logo={logo} host={host} title={item.title}/>
     <div className="min-w-0">
       <div className="truncate">{item.title}</div>
       {!compact && <div className="domain truncate">{host.replace(/^www\./, '')}</div>}

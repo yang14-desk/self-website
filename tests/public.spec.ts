@@ -142,12 +142,12 @@ test('桌面和窄屏无横向溢出，移动导航可用', async ({ page }) => 
 })
 
 test('图标异常回退首字母', async ({ page }) => {
-  const img = page.locator('.site-icon img').first()
-  test.skip(!(await img.count()), '当前样例无图片图标')
-  const link = page.locator('.bookmark').filter({has: page.locator('img')}).first()
-  const title = await link.getAttribute('title')
-  await img.dispatchEvent('error')
-  await expect(page.locator('.bookmark').getByText(title![0].toUpperCase(), {exact:true}).first()).toBeVisible()
+  const target = page.locator('.bookmark:has(.site-icon img)').first()
+  test.skip(!(await target.count()), '当前样例无图片图标')
+  const title = await target.getAttribute('title')
+  const link = page.locator('.bookmark').and(page.getByTitle(title!, {exact:true})).first()
+  await link.locator('img').dispatchEvent('error')
+  await expect(link.locator('.initial')).toHaveText(Array.from(title!)[0].toUpperCase())
 })
 
 test('正式站子路径、公开密钥与 GitHub 登录回跳，拦截所有网络请求', async ({browser})=>{
@@ -161,7 +161,7 @@ test('正式站子路径、公开密钥与 GitHub 登录回跳，拦截所有网
     await context.route('**/*', async route=>{
       const request=route.request(),url=new URL(request.url())
       const path=url.href.startsWith(root)?url.href.slice(root.length):null
-      if(path!==null && (!path || /^(data\/bookmarks\.json|assets\/[\w.-]+\.(js|css|svg))$/.test(path))) {
+      if(path!==null && (!path || /^(data\/bookmarks\.json|assets\/[\w.-]+\.(js|css|svg)|assets\/logo-[\w-]+\.png)$/.test(path))) {
         return route.fulfill({path:'dist/'+(path||'index.html')})
       }
       if(url.origin===project && url.pathname==='/auth/v1/settings'){

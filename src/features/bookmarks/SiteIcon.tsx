@@ -28,17 +28,16 @@ function mark(host: string) {
   }
 }
 
-export function SiteIcon({ host, title }: { host: string, title: string }) {
+export function SiteIcon({ host, title, logo }: { host: string, title: string, logo?: string }) {
   const [failed, setFailed] = useState(false)
-  const icon = mark(host)
+  const image = logo ?? (host === 'www.ebi.ac.uk' ? new URL('./helix.svg', import.meta.url).href : undefined)
   const colors = ['#4379ab', '#5c62a1', '#238477', '#bd6637', '#7651a6']
   const color = colors[title.charCodeAt(0) % colors.length]
   return <span className="site-icon" aria-hidden="true">
-    {icon ?? (!failed && host === 'www.ebi.ac.uk'
-      ? <img src={new URL('./helix.svg', import.meta.url).href} alt="" loading="lazy"
-             referrerPolicy="no-referrer" onError={() => setFailed(true)} />
-      : <span className="initial" style={{ color, background: color + '15' }}>
+    {image && !failed
+      ? <img src={image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+      : (!image && mark(host)) || <span className="initial" style={{ color, background: color + '15' }}>
           {Array.from(title)[0].toUpperCase()}
-        </span>)}
+        </span>}
   </span>
 }

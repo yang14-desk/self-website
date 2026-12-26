@@ -543,3 +543,37 @@ test('P8 周月预告、详情草稿、单次修改、恢复、跳过与结束',
   await save()
   await expect(row).not.toContainText('每 2 周')
 })
+
+test('P10 图标失败、切换网址、草稿预览和公开视图隔离', async ({page, baseURL}) => {
+  const external:string[] = []
+  page.on('request', r => {
+    if (r.resourceType() === 'image' && !r.url().startsWith(baseURL!)) external.push(r.url())
+  })
+  await page.goto('./')
+  const first = page.locator('.quick').first()
+  await expect(first.locator('img')).toHaveJSProperty('complete', true)
+  await page.getByText('收藏夹', {exact:true}).first().click()
+  await page.getByRole('button', {name:'编辑收藏'}).click()
+  await page.getByRole('button', {name:'新增收藏'}).click()
+  await page.getByLabel('收藏名称').fill('示例图标')
+  const preview = async (url:string) => {
+    await page.getByLabel('网址', {exact:true}).fill(url)
+    await page.getByRole('button', {name:'保存修改'}).click()
+    await page.getByRole('button', {name:'草稿预览'}).click()
+  }
+  const item = page.locator('.bookmark').filter({hasText:'示例图标'})
+  await preview('https://chatgpt.com/example')
+  await item.scrollIntoViewIfNeeded()
+  await expect(item.locator('img')).toHaveAttribute('src', /logo-chatgpt/)
+  await item.locator('img').dispatchEvent('error')
+  await expect(item.locator('.initial')).toHaveText('示')
+  await page.getByRole('button', {name:'编辑收藏'}).click()
+  await page.getByRole('button', {name:'编辑 示例图标'}).click()
+  await preview('https://chat.deepseek.com/example')
+  await item.scrollIntoViewIfNeeded()
+  await expect(item.locator('img')).toHaveAttribute('src', /logo-deepseek/)
+  await expect.poll(() => item.locator('img').evaluate((el:HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0)
+  await page.getByRole('button', {name:'公开预览'}).click()
+  await expect(item).toHaveCount(0)
+  expect(external).toEqual([])
+})

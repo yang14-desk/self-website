@@ -3,6 +3,7 @@ import { parseCatalog } from '../shared/bookmarks.ts'
 import { isDeepStrictEqual } from 'node:util'
 import { productionConfig } from './production.ts'
 import { base, repo } from '../shared/target.ts'
+import { checkLogo } from './check-logos.ts'
 import { hasPrivateData } from './privacy.ts'
 
 const config=productionConfig(process.env)
@@ -10,6 +11,7 @@ let js=''
 for (const entry of readdirSync('dist', { recursive: true, withFileTypes: true })) {
   if (entry.isDirectory()) continue
   const path = (entry.parentPath + '/' + entry.name).replaceAll('\\', '/')
+  if (entry.isFile() && checkLogo(path)) continue
   if (!entry.isFile() || !/^dist\/(index\.html|data\/bookmarks\.json|version\.json|assets\/[\w.-]+\.(js|css|svg))$/.test(path)) {
     throw Error('产物中含有未允许的文件')
   }
