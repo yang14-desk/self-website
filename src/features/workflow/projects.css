@@ -5,7 +5,7 @@
 [data-color=rose] { --accent:#bb466a }
 [data-color=slate] { --accent:#536781 }
 .task-meta .tag[data-color] { color:var(--accent); background:color-mix(in srgb,var(--accent) 10%,white) }
-.workspace :is(.step-count,.step-line,.step-head,.step-head button,.project-name,.metrics,.metrics span,.project-tools,.project button.link,.projects .primary,.return-projects,.project-detail h1) {
+.workspace :is(.step-count,.step-line,.step-head,.step-head button,.project-name,.metrics,.metrics span,.project-tools,.project button.link,.projects .primary,.return-projects,.project-detail h2) {
   display:flex; align-items:center; gap:6px
 }
 .workspace .step-count { flex:none; color:#46658f; font-size:12px; gap:4px; font-variant-numeric:tabular-nums }
@@ -30,23 +30,20 @@
 .palette>div { display:flex; gap:12px; margin-top:10px; flex-wrap:wrap }
 .workspace .editor .palette button { display:grid; place-items:center; width:26px; height:26px; border-radius:50%; background:var(--accent); color:white }
 .palette button[aria-pressed=true] { box-shadow:0 0 0 2px white,0 0 0 4px var(--accent) }
-main:not(.desk) .research:has(.projects,.project-detail) { max-width:1160px }
-.projects>.row,.project-detail>.row { margin-bottom:18px }
-.projects h1,.project-detail h1 { font-size:22px; font-weight:700; overflow-wrap:anywhere; min-width:0 }
-.projects h2,.project-detail h2 { margin-bottom:12px; font-size:16px }
-.projects small,.project-detail h2 small { margin-left:6px; color:var(--muted); font-weight:400 }
-body:has(.projects,.project-detail) { background:#f5f8fc }
-.project-detail .panel { background:white }
-.project-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,365px),1fr)); gap:16px }
-.project-grid .project { display:flex; flex-direction:column; align-items:stretch; padding:18px 18px 8px; gap:14px; background:white;
-  border:1px solid #dde6f2; border-radius:16px; box-shadow:0 4px 14px #1e427408; min-width:0 }
+.project-detail h2 { font-size:18px; font-weight:650; overflow-wrap:anywhere; min-width:0 }
+.project-summary { padding:14px 18px; border:1px solid #dde6f2; border-radius:12px }
+.project-detail .project-summary p { padding:4px 0 12px; font-size:13px }
+.projects .task-group h3 { border:0 }
+.project-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr)); gap:16px }
+.project-grid .project { display:flex; flex-direction:column; align-items:stretch; padding:16px 17px 6px; gap:10px; background:white;
+  border:1px solid #dde6f2; border-radius:12px; min-width:0 }
 .project-open { text-align:left; flex:1; display:flex; flex-direction:column; gap:10px }
 .project-name { width:100%; font-size:17px; font-weight:600; overflow-wrap:anywhere }
-.project-name svg,.project-detail h1 svg { color:var(--accent); flex:none }
+.project-name svg,.project-detail h2 svg { color:var(--accent); flex:none }
 .project-name svg:last-child { margin-left:auto; color:#7d90ac }
 .project-open:hover .project-name { color:var(--accent) }
 .abstract,.project-detail p { color:var(--muted); overflow-wrap:anywhere; line-height:1.7; white-space:pre-wrap }
-.abstract { font-size:13px; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; min-height:44px; max-width:100% }
+.abstract { font-size:13px; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; min-height:30px; max-width:100% }
 .project-progress { font-size:13px; color:#4e617c; line-height:24px; min-height:35px }
 .project-progress b { color:var(--accent); float:right }
 .project-progress progress { height:7px; margin-top:4px }
@@ -60,9 +57,11 @@ body:has(.projects,.project-detail) { background:#f5f8fc }
 .return-projects { padding:8px 0; color:var(--blue) }
 .project-detail .metrics { margin-top:12px }
 .project-detail time { flex:none; font-size:12px }
-.project-detail>.panel:first-of-type { padding-block:20px }
+.project-task .record-title .detail { display:flex; flex-wrap:wrap; gap:3px 12px }
 @media(max-width:540px) {
-  .project-grid .project,.project-detail .panel { padding-inline:13px }
+  .project-grid { gap:10px }
+  .project-grid .project,.project-summary { padding-inline:10px }
+  .project .link,.project-tools .link { padding-inline:2px; font-size:12px }
   .project-detail .task { gap:6px; font-size:13px }
   .workspace .step-line { flex-wrap:wrap }
   .workspace .step-line .step-title { flex:1 }

@@ -26,6 +26,7 @@ function demoRepo():Repository {
     return task
   })
   const projects:Snapshot['projects']=[]
+  const events:Snapshot['events']=[]
   if(new URLSearchParams(location.search).has('sample')){
     const [paper,lab,archived]=['论文写作','实验记录','春季调研'].map((name,i)=>
       ({...fresh('projects',{name,archived_at:i===2?new Date().toISOString():null}),version:1}))
@@ -33,6 +34,10 @@ function demoRepo():Repository {
     Object.assign(lab.fields,{color:'teal',description:'每周核对实验记录、样本编号和仪器使用情况。'})
     Object.assign(archived.fields,{color:'violet',description:'整理春季问卷与回收记录。'})
     projects.push(paper,lab,archived)
+    for(const [title,offset,handled] of [['研究方法研讨会报名',0,false],['提交会议摘要',3,false],['预约会议室',-2,true]] as const){
+      const event=fresh('events',{title,due_on:moveDays(day,offset),resolved_at:handled?new Date().toISOString():null})
+      events.push({...event,version:1,updated_at:new Date().toISOString()})
+    }
     tasks[5].fields.project_id=lab.id
     const checklist=(titles:string[])=>titles.map((title,i)=>({title,id:crypto.randomUUID(),completed_at:i?null:new Date().toISOString()}))
     tasks[0].fields.steps=checklist(['更新进度图','补充下阶段计划'])
@@ -57,7 +62,7 @@ function demoRepo():Repository {
     }
   }
   tasks.forEach((t,i)=>{t.created_at=new Date(Date.now()-i*60000).toISOString()})
-  let data:Snapshot={...empty,tasks,projects}
+  let data:Snapshot={...empty,tasks,projects,events}
   return {
     async load(){return data},
     async write(row,remove,_signal,command){

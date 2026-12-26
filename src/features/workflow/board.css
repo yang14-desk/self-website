@@ -1,3 +1,4 @@
+html:has(.task-board) { scrollbar-gutter:stable }
 body:has(.task-board) { background:#f5f8fc }
 main:not(.desk) .research:has(.task-board) { max-width:1360px }
 .task-board { color:#233c5d }
@@ -10,15 +11,32 @@ main:not(.desk) .research:has(.task-board) { max-width:1360px }
 .daily progress::-webkit-progress-bar { background:#dce5f1 }
 .daily progress::-webkit-progress-value { background:var(--blue); border-radius:8px }
 .board-search { width:min(100%,312px); margin-left:auto; border:1px solid #d4e0f0; background:white; padding:10px 13px; border-radius:10px; color:var(--muted) }
-.board-search input { font-size:14px }
+.board-search input { font-size:14px; flex:1; min-width:0 }
 .board-search:focus-within,.board-add:focus-within { box-shadow:0 0 0 3px #407bc51a; border-color:#76a2e9 }
 .board-search input:focus-visible,.board-add>input:focus-visible { outline:0 }
 .task-board .views a { text-align:center; padding:9px 19px; font-weight:500 }
 .task-board .views a[aria-current] { background:#dfebfe; color:#235aa8; font-weight:650 }
 .board-body { display:grid; gap:20px; grid-template-columns:minmax(0,1fr); align-items:start }
 .board-body.split { grid-template-columns:minmax(0,1fr) clamp(360px,30%,412px) }
-.board-body .board-list,.workspace .board-editor.docked { background:white; border:1px solid #dfe8f4; border-radius:16px; padding:22px; box-shadow:0 4px 16px #263d6106 }
+.task-board .board-list,.workspace .board-editor.docked { background:white; border:1px solid #dfe8f4; border-radius:16px; padding:22px; box-shadow:0 4px 16px #263d6106 }
 .board-list { min-width:0; container-type:inline-size }
+.board-list .board-tools { min-height:50px; margin:0; gap:8px }
+.board-list .board-tools h2 { font-size:16px; font-weight:650 }
+.board-tools .primary { display:inline-flex; align-items:center; gap:5px }
+.board-list .task-group h3 button:hover { color:var(--blue) }
+.board-list .task-group .task:last-child,.board-list .task-group .deadline:last-child { border-bottom:none }
+.board-list .task-group :is(.deadline,.project-task) { min-height:72px; padding:3px 11px; gap:12px }
+.board-list .task-group :is(.deadline,.project-task):hover { border-radius:9px; background:#f8fafe }
+.board-list :is(.deadline,.project-task) .record-title { font-weight:550; font-size:15px }
+.board-list :is(.deadline,.project-task) .detail { font-weight:400; margin-top:6px }
+.board-list .deadline .detail { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.deadline .detail b { font-weight:500; background:#edf4ff; color:#3565a8; border-radius:5px; padding:2px 6px }
+.deadline .detail b.event { color:#14756a; background:#e8f6f3 }
+.board-list .deadline time { font-size:13px; font-weight:600 }
+.board-list .deadline time:not(.late,.due-now) { color:#233c5d }
+.deadline .event-action { width:54px; flex:none; text-align:center }
+.deadline .event-action button { padding:6px; border-radius:6px; font-size:13px }
+.deadline .event-action button:hover { background:#e7effd }
 .board-add { display:flex; flex-wrap:wrap; width:100%; height:auto; margin:0; padding:6px 6px 6px 13px; gap:5px; border:1px solid #b7d1f5; border-radius:11px; box-shadow:none; color:#6484b0 }
 .board-add>input { border:0; padding:6px 2px; font-size:14px }
 .board-add button,.task-menu fieldset button { width:auto; height:36px; display:inline-flex; align-items:center; justify-content:center; font-size:13px; padding:5px 12px; border-radius:8px }
@@ -53,11 +71,11 @@ main:not(.desk) .research:has(.task-board) { max-width:1360px }
 .board-row[data-selected=true] { background:#f0f6ff; box-shadow:inset 3px 0 #437acb; border-radius:9px }
 .board-row:hover:not([data-selected=true]) { background:#f8fafe; border-radius:9px }
 .board-row .record-title { padding:5px 0; font-weight:550; font-size:15px }
-.board-row input[type=checkbox] { width:19px; height:19px; appearance:none; border:1.5px solid #91abd0; border-radius:50%; display:grid; place-items:center }
-.board-row input[type=checkbox]:hover { border-color:#3369b5; box-shadow:0 0 0 4px #eaf2ff }
-.board-row input:checked { background:var(--blue); border-color:var(--blue) }
-.board-row input:checked::before { content:''; width:6px; height:10px; transform:translateY(-1px) rotate(45deg); border:solid white; border-width:0 2px 2px 0 }
-.board-row input:checked+button { color:var(--muted) }
+:is(.board-row,.project-task) input[type=checkbox] { width:19px; height:19px; appearance:none; border:1.5px solid #91abd0; border-radius:50%; display:grid; place-items:center }
+:is(.board-row,.project-task) input[type=checkbox]:hover { border-color:#3369b5; box-shadow:0 0 0 4px #eaf2ff }
+:is(.board-row,.project-task) input:checked { background:var(--blue); border-color:var(--blue) }
+:is(.board-row,.project-task) input:checked::before { content:''; width:6px; height:10px; transform:translateY(-1px) rotate(45deg); border:solid white; border-width:0 2px 2px 0 }
+:is(.board-row,.project-task) input:checked+button { color:var(--muted) }
 .board-row>select { padding:4px 6px; border-radius:7px; font-size:12px; height:30px; background:#f3f5f7; color:#5c7087 }
 .board-row>select option { background:white; color:#253955 }
 .row-more { display:grid; place-items:center; color:#617796; width:34px; height:34px; border-radius:8px }
@@ -106,12 +124,17 @@ main:not(.desk) .research:has(.task-board) { max-width:1360px }
 }
 @media(max-width:660px) {
   .task-board h1 { font-size:22px }
+  .board-list .task-group :is(.deadline,.project-task) { padding-inline:1px; gap:6px }
+  .board-list :is(.deadline,.project-task) .record-title { font-size:14px }
+  .board-list .deadline time { font-size:12px }
+  .deadline .event-action { width:36px }
+  .deadline .event-action button { padding:6px 3px }
   .daily { font-size:12px; gap:5px }
   .daily progress { width:56px }
   .board-heading>span { padding-left:10px; font-size:13px }
   .task-board .views { display:grid; grid-template-columns:repeat(6,auto); gap:1px; margin-bottom:10px }
   .task-board .views a { font-size:13px; padding:8px 2px }
-  .board-body .board-list { padding:12px }
+  .task-board .board-list { padding:12px }
   .workspace .board-editor.task-editor { padding:15px }
   .workspace .board-editor .edit-fields { margin-top:14px }
   .workspace .board-editor .actions { bottom:-15px }

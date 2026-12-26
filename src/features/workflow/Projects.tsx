@@ -1,4 +1,6 @@
-import {useMemo,useState} from 'react'
+import {useLayoutEffect,useMemo,useRef,useState} from 'react'
+import {BoardGroup,BoardLayout,BoardPanel,useBoardPanel} from './BoardLayout'
+import type {Session} from './board'
 import {Archive,ArrowLeft,Check,ChevronRight,Clock3,Folder,Plus} from 'lucide-react'
 import {colors,countdown,fresh,newTask,workDay,type Row,type Task} from './model'
 import {projectSummaries} from './projectStats'
@@ -40,32 +42,46 @@ function Stats({item}:{item:Summary}) {
   </>
 }
 
-function ProjectTasks({flow,open,rows,label}:{rows:Task[],label:string}&Props){
-  return <section className="panel">
-    <h2>{label} <small>{rows.length}</small></h2>
-    {!rows.length&&<p>暂无{label}</p>}
+function ProjectTasks({flow,open,rows}:{rows:Task[]}&Props){
+  return <>
     {rows.map(t=>{
       const f=t.fields
-      return <div key={t.id} className="task">
+      return <div key={t.id} className="task project-task">
         <input type="checkbox" aria-label={(f.completed_at?'恢复 ':'完成 ')+f.title}
           checked={!!f.completed_at} onChange={()=>toggleTask(t,flow,open)}/>
         <button className="record-title" onClick={()=>open(t)}>
           <span>{f.title}</span>
-          <span className="detail">{f.completed_at?'完成于 '+workDay(flow.zone,f.completed_at):
-            [f.planned_on&&'计划 '+f.planned_on,f.due_on&&'截止 '+f.due_on,f.series_id&&'重复'].filter(Boolean).join(' · ')||'待安排'}</span>
+          <span className="detail">{f.completed_at?'完成于 '+workDay(flow.zone,f.completed_at):<>
+            {f.planned_on&&<span>计划 {f.planned_on}</span>}
+            {f.due_on&&<span>截止 {f.due_on}</span>}
+            {f.series_id&&<span>重复</span>}
+            {!f.planned_on&&!f.due_on&&'待安排'}
+          </>}</span>
         </button>
         <StepCount steps={f.steps}/>
-        {!f.completed_at&&f.due_on&&<time className={f.due_on<=flow.today?'late':''}>{countdown(f.due_on,flow.today)}</time>}
+        {!f.completed_at&&f.due_on&&<time className={f.due_on<flow.today?'late':f.due_on===flow.today?'due-now':''}>{countdown(f.due_on,flow.today)}</time>}
       </div>
     })}
-  </section>
+  </>
 }
 
-export function ProjectBoard({flow,open}:Props){
+export function ProjectBoard({flow,open,session}:Props & {session:Session}){
   const [selected,select]=useState('')
   const {data,today,zone}=flow
   const items=useMemo(()=>projectSummaries(data,today,zone),[data,today,zone])
   const detail=items.find(item=>item.project.id===selected)
+  const panel=useBoardPanel(session,detail?`project:${selected}`:'projects')
+  const back=useRef<HTMLButtonElement>(null)
+  const list=useRef<HTMLDivElement>(null)
+  const origin=useRef('')
+  useLayoutEffect(()=>{
+    if(selected)back.current?.focus()
+    else if(origin.current){
+      const buttons=list.current?.querySelectorAll<HTMLButtonElement>('.project-open')
+      Array.from(buttons??[]).find(b=>b.dataset.id===origin.current)?.focus()
+      origin.current=''
+    }
+  },[selected])
   function controls(p:Project){
     return <div className="project-tools">
       <button className="link" onClick={()=>open(p)}>编辑课题</button>
@@ -75,43 +91,55 @@ export function ProjectBoard({flow,open}:Props){
       }}><Archive size={14}/>归档</button>}
     </div>
   }
-  if(detail){
-    const {project:p}=detail
+  function details(item:Summary){
+    const p=item.project
+    const groups=[{name:'待办任务',rows:item.active},{name:'完成历史',rows:item.done}]
+      .map(({name,rows})=>({name,rows:rows.filter(t=>panel.matches(t.fields.title))}))
     return <div className="project-detail">
-      <div className="row"><button className="return-projects" onClick={()=>select('')}><ArrowLeft size={16}/>全部课题</button>
-        {!p.fields.archived_at&&<button className="primary" onClick={()=>open(newTask(null,p.id))}>新建任务</button>}</div>
-      <section className="panel" data-color={p.fields.color??'blue'}>
-        <div className="row"><h1><Folder size={22}/>{p.fields.name}{p.fields.archived_at?'（已归档）':''}</h1>{controls(p)}</div>
+      <div className="row board-tools">
+        <button className="return-projects" ref={back} onClick={()=>select('')}><ArrowLeft size={16}/>全部课题</button>
+        {!p.fields.archived_at&&<button className="primary" onClick={()=>open(newTask(null,p.id))}><Plus size={16}/>新建任务</button>}
+      </div>
+      <div className="project-summary" data-color={p.fields.color??'blue'}>
+        <div className="row"><h2><Folder size={20}/>{p.fields.name}{p.fields.archived_at?'（已归档）':''}</h2>{controls(p)}</div>
         {p.fields.description&&<p>{p.fields.description}</p>}
-        <Stats item={detail}/>
-      </section>
-      <ProjectTasks flow={flow} open={open} rows={detail.active} label="待办任务"/>
-      <ProjectTasks flow={flow} open={open} rows={detail.done} label="完成历史"/>
+        <Stats item={item}/>
+      </div>
+      {groups.every(g=>!g.rows.length)&&panel.empty('暂无任务')}
+      {groups.map(({name,rows})=>rows.length>0&&<BoardGroup key={name} {...panel.group(name)} count={rows.length}>
+        <ProjectTasks flow={flow} open={open} rows={rows}/>
+      </BoardGroup>)}
     </div>
   }
-  return <div className="projects">
-    <div className="row"><h1>课题</h1>
-      <button className="primary" onClick={()=>open(fresh('projects',{name:'',archived_at:null,color:'blue'}))}><Plus size={16}/>新建课题</button>
-    </div>
-    {!items.length&&<p className="panel">暂无课题</p>}
-    {['进行中','已归档'].map((group,i)=>{
-      const cards=items.filter(s=>!!s.project.fields.archived_at===!!i)
-      return cards.length>0&&<section key={group}>
-        <h2>{group} <small>{cards.length}</small></h2>
-        <div className="project-grid">{cards.map(item=>{
-          const p=item.project
-          return <article key={p.id} className="project" data-color={p.fields.color??'blue'}>
-            <button className="project-open" aria-label={'查看课题 '+p.fields.name} onClick={()=>select(p.id)}>
-              <span className="project-name"><Folder size={19}/>{p.fields.name}<ChevronRight size={16}/></span>
-              <span className="abstract">{p.fields.description||'暂无说明'}</span>
-            </button>
-            <Stats item={item}/>
-            <div className="row">{p.fields.archived_at?<span>已归档</span>:
-              <button className="link" onClick={()=>open(newTask(null,p.id))}><Plus size={15}/>新建任务</button>}
-              {controls(p)}</div>
-          </article>
-        })}</div>
-      </section>
-    })}
-  </div>
+  const visible=items.filter(({project:{fields}})=>panel.matches(fields.name)||panel.matches(fields.description??''))
+  return <BoardLayout flow={flow} view="#/tasks/projects"
+    search={{...panel,placeholder:detail?'搜索课题内任务':'搜索课题名称或说明'}}>
+    <BoardPanel name="课题">
+      {detail?details(detail):<div className="projects" ref={list}>
+        <div className="row board-tools"><h2>课题概览</h2>
+          <button className="primary" onClick={()=>open(fresh('projects',{name:'',archived_at:null,color:'blue'}))}><Plus size={16}/>新建课题</button>
+        </div>
+        {!visible.length&&panel.empty('暂无课题')}
+        {['进行中','已归档'].map((group,i)=>{
+          const cards=visible.filter(s=>!!s.project.fields.archived_at===!!i)
+          return cards.length>0&&<BoardGroup key={group} {...panel.group(group)} count={cards.length}>
+            <div className="project-grid">{cards.map(item=>{
+              const p=item.project
+              return <article key={p.id} className="project" data-color={p.fields.color??'blue'}>
+                <button className="project-open" aria-label={'查看课题 '+p.fields.name} data-id={p.id}
+                  onClick={()=>{origin.current=p.id;select(p.id)}}>
+                  <span className="project-name"><Folder size={19}/>{p.fields.name}<ChevronRight size={16}/></span>
+                  <span className="abstract">{p.fields.description||'暂无说明'}</span>
+                </button>
+                <Stats item={item}/>
+                <div className="row">{p.fields.archived_at?<span>已归档</span>:
+                  <button className="link" onClick={()=>open(newTask(null,p.id))}><Plus size={15}/>新建任务</button>}
+                  {controls(p)}</div>
+              </article>
+            })}</div>
+          </BoardGroup>
+        })}
+      </div>}
+    </BoardPanel>
+  </BoardLayout>
 }

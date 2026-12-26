@@ -6,7 +6,9 @@ export {views}
 export type View=keyof typeof views
 export const defaults={query:'',project:'',priority:'',kind:'',field:'planned_on',period:'',start:'',end:'',sort:''}
 export type Filters=typeof defaults
-export type Session=Partial<Record<View,Filters>>
+type PanelState={query:string,folded:Record<string,boolean>}
+export type PanelKey='projects'|'deadlines'|`project:${string}`
+export type Session=Partial<Record<View,Filters>> & {panels?:Partial<Record<PanelKey,PanelState>>}
 export const nextMonday=(day:string)=>moveDays(day,7-weekday(day))
 export function initialTask(view:View,day:string,project:string,data:Snapshot) {
   return newTask(view==='#/tasks'?day:view==='#/tasks/future'?moveDays(day,1):null,

@@ -1,6 +1,5 @@
 import {useLayoutEffect,useMemo,useRef,useState} from 'react'
-import {ChevronDown,Search} from 'lucide-react'
-import {taskViews} from '../../app/routes'
+import {BoardGroup,BoardLayout,BoardPanel} from './BoardLayout'
 import {board,defaults,duplicate,views,type Filters,type Session,type View} from './board'
 import {Editor,type EditorHandle,type Patch,type RecordRow,type Selection} from './Editor'
 import {TaskQuick} from './TaskQuick'
@@ -10,7 +9,6 @@ import {toggleTask} from './toggle'
 import type {Task} from './model'
 import type {LeaveGuard,LeaveRef} from './LeavePrompt'
 import type {Workflow} from './useWorkflow'
-import './board.css'
 
 type Props={flow:Workflow,view:View,session:Session,guard:LeaveRef}
 export function TaskBoard({flow,view,session,guard}:Props) {
@@ -112,23 +110,10 @@ export function TaskBoard({flow,view,session,guard}:Props) {
   const destination=updated?.fields.completed_at?'已完成':updated?.fields.planned_on===today||
     updated?.fields.due_on&&updated.fields.due_on<=today?'今日':updated?.fields.planned_on&&updated.fields.planned_on>today||
     updated?.fields.due_on&&updated.fields.due_on>today?'未来':'全部'
-  const date=flow.now.toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long',timeZone:zone})
-  return <div className="task-board" ref={container}>
-    <div className="board-heading">
-      <h1 tabIndex={-1}>任务</h1>
-      <span>{date}</span>
-      <div className="daily" role="status">{list.total?'今日'+list.progress:list.progress}
-        {!!list.total&&<progress max={list.total} value={list.count}/>}
-      </div>
-      <label className="board-search"><Search size={17}/>
-        <input type="search" placeholder="搜索标题、备注或课题" aria-label="搜索任务" autoComplete="off"
-          value={filters.query} onChange={e=>change({query:e.target.value})}/>
-      </label>
-    </div>
-    <div className="views">{Object.entries({...taskViews,'#/deadlines':'截止日期'}).map(([hash,name])=>
-      <a key={hash} href={hash} aria-current={view===hash?'page':undefined}>{name}</a>)}</div>
+  return <BoardLayout flow={flow} ref={container} view={view} progress={list}
+    search={{query:filters.query,change:query=>change({query}),label:'搜索任务',placeholder:'搜索标题、备注或课题'}}>
     <div className={'board-body'+(docked?' split':'')}>
-      <section className="panel board-list" aria-label={views[view]}>
+      <BoardPanel name={views[view]}>
         {!history&&<TaskQuick flow={flow} ref={quick} view={view} project={filters.project}
           locked={!!selection&&!selection.row.version&&!selection.copy} open={open} synced={synced}/>}
         <TaskFilters data={data} history={history} value={filters} change={change}/>
@@ -137,21 +122,18 @@ export function TaskBoard({flow,view,session,guard}:Props) {
             ，任务已在「{destination}」列表中，当前未显示。<button onClick={()=>open({row:updated})}>查看任务</button>
           </>}</>}
         </div>
-        {list.groups.map(({key,rows})=><div className="task-group" key={key}>
-          <h3><button className={key.includes('逾期')?'late':''} aria-expanded={!folded[key]}
-            onClick={()=>fold({...folded,[key]:!folded[key]})}>
-            <ChevronDown size={16}/><span>{key}</span><small>{rows.length}</small>
-          </button></h3>
-          {!folded[key]&&rows.map(task=><TaskRow key={task.id} task={task} flow={flow}
+        {list.groups.map(({key,rows})=><BoardGroup key={key} name={key} count={rows.length}
+          collapsed={folded[key]} toggle={()=>fold({...folded,[key]:!folded[key]})}>
+          {rows.map(task=><TaskRow key={task.id} task={task} flow={flow}
             selected={selection?.row.id===task.id} open={()=>open({row:task})}
             toggle={()=>operate(task,'toggle')} remove={()=>operate(task,'remove')} copy={()=>operate(task,'copy')}
             change={(fields,single)=>patch(task,fields,single)}/>)}
-        </div>)}
+        </BoardGroup>)}
         {!list.groups.length&&<p className="board-empty">{list.empty?'暂无任务':'没有匹配的任务'}
           {!list.empty&&<button className="link" onClick={()=>change(defaults)}>清除全部条件</button>}</p>}
-      </section>
+      </BoardPanel>
       {selection&&<Editor key={selection.row.id+':'+!!selection.immediate} ref={editor}
         flow={flow} board docked={docked} selection={selection} close={close}/>}
     </div>
-  </div>
+  </BoardLayout>
 }

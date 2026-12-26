@@ -1,4 +1,4 @@
-import { Editor,names,type Selection,type RecordRow } from './Editor'
+import { Editor,type Selection,type RecordRow } from './Editor'
 import {StepCount} from './Steps'
 import {ProjectBoard} from './Projects'
 import { TaskBoard } from './TaskBoard'
@@ -8,8 +8,8 @@ import type { LeaveRef } from './LeavePrompt'
 import { describeRule,type Action } from './repeat'
 import { useState } from 'react'
 import { CalendarDays, Repeat2, StickyNote, ChevronRight, Clock3, Plus } from 'lucide-react'
-import { taskViews } from '../../app/routes'
-import { countdown, deadlines, fresh, newTask, priorities, taskLists, type Row, type Task } from './model'
+import { DeadlineBoard } from './DeadlineBoard'
+import { countdown, deadlines, newTask, priorities, taskLists, type Task } from './model'
 import { HomeCalendar } from './HomeCalendar'
 import { useDraft } from './Draft'
 import type { Workflow } from './useWorkflow'
@@ -61,29 +61,21 @@ function HomeRows({rows,flow,open}:{rows:Task[],flow:Workflow,open:Open}) {
   })
 }
 
-function Due({flow,home,open}:{flow:Workflow,home:boolean,open:Open}) {
-  const due=deadlines(flow.data)
-  const handled=flow.data.events.filter(e=>e.fields.resolved_at)
-  function item(row:Row<'tasks'|'events'>) {
-    const date=row.fields.due_on!
-    return <div className="deadline" key={row.id}>
-      <Clock3/><button className="record-title" onClick={()=>open(row)} title={row.fields.title}>
-        <span className={home?'truncate':''}>{row.fields.title}</span>
-        {!home && <span className="detail">{names[row.table]} · {date}</span>}
-      </button>
-      <time dateTime={date} className={date<=flow.today?'urgent':''}>{countdown(date,flow.today)}</time>
-      {!home && row.table==='events' && <button className="link" onClick={()=>open({...row,
-        fields:{...row.fields,resolved_at:row.fields.resolved_at?null:new Date().toISOString()}},true)}>
-        {row.fields.resolved_at?'恢复':'处理'}</button>}
-    </div>
-  }
+function HomeDue({flow,open}:{flow:Workflow,open:Open}) {
+  const due=deadlines(flow.data).slice(0,3)
   return <section className="panel due">
     <div className="row"><h2><CalendarDays/>截止日期</h2>
-      {home?<a className="more" href="#/deadlines">查看全部<ChevronRight/></a>:
-        <button className="primary" onClick={()=>open(fresh('events',{title:'',due_on:flow.today,resolved_at:null}))}>新建事件</button>}</div>
-    {(home?due.slice(0,3):due).map(item)}
+      <a className="more" href="#/deadlines">查看全部<ChevronRight/></a></div>
+    {due.map(row=>{
+      const date=row.fields.due_on!
+      return <div className="deadline" key={row.table+row.id}>
+        <Clock3/><button className="record-title" onClick={()=>open(row)} title={row.fields.title}>
+          <span className="truncate">{row.fields.title}</span>
+        </button>
+        <time dateTime={date} className={date<=flow.today?'urgent':''}>{countdown(date,flow.today)}</time>
+      </div>
+    })}
     {!due.length && <p>暂无临近的截止日期</p>}
-    {!home && !!handled.length && <><h3>已处理</h3>{handled.map(item)}</>}
   </section>
 }
 
@@ -91,36 +83,39 @@ export function Records({flow,route,filters,guard}:{flow:Workflow,route:string,f
   const [selection,select]=useState<Selection>()
   const [saved,setSaved]=useState(false)
   if(Object.hasOwn(views,route)) return <TaskBoard flow={flow} view={route as View} session={filters} guard={guard}/>
-  const home=route==='#/'
-  const projects=route==='#/tasks/projects'
-  const lists=taskLists(flow.data.tasks,flow.today,flow.zone)
-  const date=flow.now.toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long',timeZone:flow.zone})
   const open:Open=(row,immediate,action)=>{
     if (!selection) {setSaved(false);select({row,immediate,action})}
   }
   const details:Details=(row,afterSave,quickToday)=>{
     if(!selection) {setSaved(false);select({row,afterSave,quickToday})}
   }
-  const taskList=projects?<ProjectBoard flow={flow} open={open}/>:home&&<section className="panel task-list">
-      <div className="row"><h2>今日任务</h2>
-        <a className="more" href="#/tasks/all">全部任务<ChevronRight/></a>
-      </div>
-      <HomeRows rows={lists.current.slice(0,4)} flow={flow} open={open}/>
-      {!lists.current.length && <p>暂无任务</p>}
-    </section>
   return <>
-    {!home && <div className="views">{Object.entries({...taskViews,'#/deadlines':'截止日期'}).map(([hash,name])=>
-      <a key={hash} href={hash} aria-current={route===hash?'page':undefined}>{name}</a>)}</div>}
     {selection && <Editor flow={flow} selection={selection} close={ok=>{select(undefined);setSaved(!!ok)}}/>}
-    {home?<div className="home-plan">
+    {route==='#/'&&<HomeRecords flow={flow} open={open} details={details}/>}
+    {route==='#/tasks/projects'&&<ProjectBoard flow={flow} open={open} session={filters}/>}
+    {route==='#/deadlines'&&<DeadlineBoard flow={flow} open={open} session={filters}/>}
+    <div className="sync result" aria-live="polite">{saved?'已同步':selection?.immediate?'正在处理…':''}</div>
+  </>
+}
+
+function HomeRecords({flow,open,details}:{flow:Workflow,open:Open,details:Details}){
+  const lists=taskLists(flow.data.tasks,flow.today,flow.zone)
+  const date=flow.now.toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long',timeZone:flow.zone})
+  return <>
+    <div className="home-plan">
       <section className="today">
         <div className="row"><h1>{date}</h1><span role="status">{lists.progress}</span></div>
         <QuickTask flow={flow} details={details}/>
       </section>
-      {taskList}
+      <section className="panel task-list">
+        <div className="row"><h2>今日任务</h2>
+          <a className="more" href="#/tasks/all">全部任务<ChevronRight/></a>
+        </div>
+        <HomeRows rows={lists.current.slice(0,4)} flow={flow} open={open}/>
+        {!lists.current.length && <p>暂无任务</p>}
+      </section>
       <HomeCalendar flow={flow} details={details}/>
-    </div>:taskList}
-    {(home || route==='#/deadlines') && <Due home={home} flow={flow} open={open}/>}
-    <div className="sync result" aria-live="polite">{saved?'已同步':selection?.immediate?'正在处理…':''}</div>
+    </div>
+    <HomeDue flow={flow} open={open}/>
   </>
 }
