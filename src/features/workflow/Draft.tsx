@@ -1,6 +1,6 @@
 import {copyFields,describeRule,type Action,type Command} from './repeat'
 import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react'
-import { priorities, type Row } from './model'
+import { colors,priorities, type Row } from './model'
 import type { Workflow } from './useWorkflow'
 
 export const DirtyContext=createContext<(key:symbol,dirty:boolean)=>void>(()=>{})
@@ -38,13 +38,14 @@ export function useDraft<T extends Row>(flow:Workflow,initial:()=>T,onSaved?:(ro
     deleting.current=false
     if (!busy.current && phase!=='conflict' && (phase!=='failed'||draft.table==='tasks'&&draft.fields.series_id)) setPhase('dirty')
   }
-  async function save(remove=false,override?:T,action?:Action) {
+  async function save(remove=false,override?:T,action?:Action,finish=false) {
     if (busy.current || issue) return
     const sent=override??latest.current
     if (override) { latest.current=sent; setDraft(sent) }
-    if(sent.table==='tasks'&&(action||sent.fields.repeat_rule||sent.fields.series_id)) {
-      const op=action??pending.current?.action??(remove?'delete':sent.fields.repeat_rule?'save':'stop')
-      if(pending.current?.action!==op) pending.current={action:op,token:crypto.randomUUID()}
+    if(remove&&sent.table==='tasks'&&!sent.fields.series_id&&!action) pending.current=undefined
+    if(sent.table==='tasks'&&(action||sent.fields.repeat_rule||sent.fields.series_id||(!remove&&sent.fields.steps))) {
+      const op=action??pending.current?.action??(remove?'delete':sent.fields.repeat_rule?'save':sent.fields.series_id?'stop':'plain')
+      if(pending.current?.action!==op) pending.current={action:op,token:crypto.randomUUID(),finish}
     }
     busy.current=true
     deleting.current=remove
@@ -87,12 +88,12 @@ export function useDraft<T extends Row>(flow:Workflow,initial:()=>T,onSaved?:(ro
 function describe(row:Row,flow:Workflow) {
   switch(row.table) {
     case 'notes':return row.fields.body
-    case 'projects':return row.fields.name+(row.fields.archived_at?' · 已归档':'')
+    case 'projects':return [row.fields.name,row.fields.description,colors[row.fields.color??'blue'],row.fields.archived_at?'已归档':''].filter(Boolean).join(' · ')
     case 'events':return [row.fields.title,row.fields.due_on,row.fields.resolved_at?'已处理':'待处理'].join(' · ')
     case 'tasks':return [row.fields.title,flow.data.projects.find(p=>p.id===row.fields.project_id)?.fields.name??'无课题',
       priorities[row.fields.priority]+'优先级',row.fields.planned_on?'计划 '+row.fields.planned_on:'无计划日',
       row.fields.due_on?'截止 '+row.fields.due_on:'无截止日',row.fields.completed_at?'已完成':'待办',
       row.fields.repeat_rule?describeRule(row.fields.repeat_rule)+' · '+(row.fields.repeat_rule.end??'长期')+
-        (row.fields.repeat_rule.copy?' · 沿用备注':' · 不沿用备注'):'不重复',row.fields.note||'无备注'].join(' · ')
+        (row.fields.repeat_rule.copy?' · 沿用备注':' · 不沿用备注'):'不重复',row.fields.note||'无备注',...(row.fields.steps??[]).map(s=>(s.completed_at?'✓ ':'○ ')+s.title)].join(' · ')
   }
 }

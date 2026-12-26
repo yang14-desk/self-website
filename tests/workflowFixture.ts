@@ -46,13 +46,13 @@ export async function isolated() {
         if ((body.target??path)==='notes') { control.noteWrites++; await control.holdNote }
         return send(rows[0].result)
       }
-      if (!tables.includes(path)) return route.abort()
+      if (!tables.includes(path)&&path!=='tasks_with_steps') return route.abort()
       const id=url.searchParams.get('id')
       const where=id?' where id '+(id.startsWith('gt.')?'>':'=')+' $1':''
       const {rows}=await db.query<{r:unknown}>('select to_jsonb(t) r from '+path+' t'+where+' order by id',id?[id.slice(3)]:[])
       // 故意将服务端每页上限调低，检验客户端处理短页。
       const page=rows.slice(0,2).map(x=>x.r)
-      if (path==='tasks') {
+      if (path==='tasks'||path==='tasks_with_steps') {
         control.taskReads++
         if (id && control.failPage) return route.fulfill({status:400,json:{code:'test'}})
         await control.holdTask

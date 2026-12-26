@@ -4,6 +4,8 @@ import type {Workflow} from './useWorkflow'
 
 export function toggleTask(t:Task,flow:Workflow,open:(row:Task,immediate:boolean,action?:Action)=>void) {
   const f=t.fields
+  const left=f.steps?.filter(s=>!s.completed_at).length
+  if(!f.completed_at&&left&&!confirm('还有 '+left+' 个步骤未完成。保留当前勾选状态，提前完成主任务？')) return
   let action:Action|undefined
   if(f.series_id&&f.completed_at) {
     action=restorable(t,flow.data.tasks)?'restore':'detach'

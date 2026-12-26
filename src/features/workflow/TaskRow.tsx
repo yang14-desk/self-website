@@ -4,6 +4,7 @@ import {countdown,priorities,type Task} from './model'
 import {describeRule} from './repeat'
 import {moveDays} from './calendar'
 import {nextMonday} from './board'
+import {StepCount} from './Steps'
 import {Projects} from './TaskFilters'
 import type {Workflow} from './useWorkflow'
 import type {Patch} from './Editor'
@@ -79,7 +80,8 @@ export function TaskRow(props:Props) {
       </select>}
     <button className="row-more" aria-label={'更多操作 '+f.title} aria-haspopup="dialog" onClick={()=>setMenu(true)}><Ellipsis size={19}/></button>
     <div className="task-meta">
-      {project&&<span className="tag"><Folder size={13}/>{project.fields.name}{project.fields.archived_at?'（已归档）':''}</span>}
+      <StepCount steps={f.steps}/>
+      {project&&<span className="tag" data-color={project.fields.color}><Folder size={13}/>{project.fields.name}{project.fields.archived_at?'（已归档）':''}</span>}
       {f.planned_on&&<button disabled={!!history} onClick={()=>setMenu(true)}><CalendarDays size={13}/>计划 {f.planned_on}</button>}
       {f.due_on&&!f.completed_at&&<time dateTime={f.due_on} title={'截止 '+f.due_on}
         className={f.due_on<flow.today?'late':f.due_on===flow.today?'due-now':''}>{countdown(f.due_on,flow.today)}</time>}

@@ -1,11 +1,13 @@
 import type { Rule, Template } from './repeat'
 export const priorities = {high:'高',medium:'中',low:'低'}
+export type Step={id:string,title:string,completed_at:string|null}
+export const colors={blue:'蓝色',teal:'青色',violet:'紫色',amber:'橙色',rose:'玫红',slate:'灰色'}
 export type Fields = {
   tasks: {title:string, project_id:string|null, planned_on:string|null, due_on:string|null,
     priority:keyof typeof priorities, completed_at:string|null,
     note?:string|null, repeat_rule?:Rule|null, occurrence_on?:string|null, series_id?:string|null,
-    previous_id?:string|null, carry?:Template|null}
-  projects: {name:string, archived_at:string|null}
+    previous_id?:string|null, steps?:Step[], carry?:(Template & {step_titles?:string[]})|null}
+  projects: {name:string, archived_at:string|null,description?:string|null,color?:keyof typeof colors}
   events: {title:string, due_on:string, resolved_at:string|null}
   notes: {body:string}
 }

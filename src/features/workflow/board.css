@@ -70,7 +70,7 @@ main:not(.desk) .research:has(.task-board) { max-width:1360px }
 .task-meta button:hover { color:var(--blue); text-decoration:underline }
 .board-list .board-empty { text-align:center; padding:56px 0 }
 .workspace .task-editor.board-editor { width:min(450px,94vw); padding:20px; margin:auto }
-.workspace .task-editor.board-editor.docked { width:100%; max-height:calc(100dvh - 36px); position:sticky; top:18px; margin:0 }
+.workspace .task-editor.board-editor.docked { width:100%; max-height:max(400px,calc(100dvh - 164px)); position:sticky; top:18px; margin:0 }
 .board-editor>.row:first-child { border-bottom:1px solid var(--line); padding-bottom:14px }
 .board-editor [aria-label=关闭],.task-menu [aria-label=关闭操作] { padding:6px; color:var(--blue) }
 .workspace .board-editor fieldset { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 9px }

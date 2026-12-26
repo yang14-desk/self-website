@@ -16,11 +16,11 @@ test('升级旧库、受限角色、并发推进、重放、恢复、临时改�
   const db=await PGlite.create()
   try {
     await db.exec(readFileSync('supabase/tests/bootstrap.sql','utf8'))
-    for(const f of files.slice(0,-1)) await db.exec(sql(f))
+    for(const f of files.slice(0,4)) await db.exec(sql(f))
     await db.exec("insert into private.site_owner(user_id) values ('"+owner+"');"+asOwner+
       "insert into tasks(title) values ('旧任务');reset role;revoke usage on schema auth from workbench_writer")
     const backup=await db.dumpDataDir()
-    await db.exec(sql(files.at(-1)!))
+    for(const f of files.slice(4)) await db.exec(sql(f))
     for(const unit of ['day','week','month','year'] as const) {
       const r={...rule,unit,every:unit==='week'?2:1,days:[1,3],anchor:unit==='week'?rule.anchor:'2028-02-29'}
       for(const day of ['2028-03-01','2099-01-02','2100-02-01','2104-02-01']) {

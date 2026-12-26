@@ -15,7 +15,7 @@ export function initialTask(view:View,day:string,project:string,data:Snapshot) {
 export function duplicate(task:Task,data:Snapshot) {
   const {priority,title,note,project_id}=task.fields
   const row=initialTask('#/tasks/all','',project_id??'',data)
-  return {...row,fields:{...row.fields,title,note,priority}}
+  return {...row,fields:{...row.fields,title,note,priority,steps:task.fields.steps?.map(s=>({...s,id:crypto.randomUUID(),completed_at:null}))}}
 }
 const rank={high:0,medium:1,low:2}
 const byDate=(a:string|null,b:string|null)=>a===b?0:!a?1:!b?-1:a<b?-1:1

@@ -29,7 +29,13 @@ function demoRepo():Repository {
   if(new URLSearchParams(location.search).has('sample')){
     const [paper,lab,archived]=['论文写作','实验记录','春季调研'].map((name,i)=>
       ({...fresh('projects',{name,archived_at:i===2?new Date().toISOString():null}),version:1}))
+    Object.assign(paper.fields,{color:'blue',description:'整理图表与补充材料，完成初稿并准备组会讨论。'})
+    Object.assign(lab.fields,{color:'teal',description:'每周核对实验记录、样本编号和仪器使用情况。'})
+    Object.assign(archived.fields,{color:'violet',description:'整理春季问卷与回收记录。'})
     projects.push(paper,lab,archived)
+    tasks[5].fields.project_id=lab.id
+    const checklist=(titles:string[])=>titles.map((title,i)=>({title,id:crypto.randomUUID(),completed_at:i?null:new Date().toISOString()}))
+    tasks[0].fields.steps=checklist(['更新进度图','补充下阶段计划'])
     tasks[0].fields.project_id=paper.id
     tasks[1].fields.project_id=lab.id
     tasks[2].fields.project_id=paper.id
@@ -46,6 +52,7 @@ function demoRepo():Repository {
     ] as const) {
       const t=newTask(plan===null?null:moveDays(day,plan),project?.id)
       t.fields={...t.fields,title,priority,note,due_on:due===null?null:moveDays(day,due)}
+      if(title==='整理论文图表') t.fields.steps=checklist(['核对图表编号','统一图例与英文标注','检查正文引用'])
       tasks.push({...t,version:1,updated_at:new Date().toISOString()})
     }
   }
@@ -67,22 +74,28 @@ function demoRepo():Repository {
           saved.fields.occurrence_on=base(saved.fields)
           saved.fields.carry=null
         } else if(action==='one') {
-          saved.fields.carry=f.carry??template(f)
+          saved.fields.carry=f.carry??{...template(f),step_titles:f.steps?.map(s=>s.title)??[]}
           saved.fields.repeat_rule=f.repeat_rule
           saved.fields.occurrence_on=f.occurrence_on
-        } else if(action==='skip'||action==='complete'){
-          saved.fields={...f,completed_at:saved.updated_at}
-          const next=following(f,workDay(zone))
+        } else if(action==='detach'||action==='stop') {
+          saved.fields={...template(saved.fields),steps:saved.fields.steps,completed_at:null}
+        }
+        if(action==='skip'||action==='complete'||command.finish){
+          const source=command.finish?saved.fields:f
+          saved.fields={...source,completed_at:saved.updated_at}
+          const next=following(source,workDay(zone))
           if(next) {
-            added={...newTask(next),created_at:saved.updated_at,version:1,updated_at:saved.updated_at,fields:{...occurrence(f,next),previous_id:row.id}}
+            const titles=source.carry?.step_titles??source.steps?.map(s=>s.title)??[]
+            const fields=occurrence(source,next)
+            if(data.projects.some(p=>p.id===fields.project_id&&p.fields.archived_at)) fields.project_id=null
+            added={...newTask(next),created_at:saved.updated_at,version:1,updated_at:saved.updated_at,
+              fields:{...fields,previous_id:row.id,steps:titles.map(title=>({title,id:crypto.randomUUID(),completed_at:null}))}}
           }
         } else if(action==='restore') {
           const child=restorable(saved,data.tasks)
           if(!child&&original) return {status:'conflict',row:original}
           removed=child?.id
           saved.fields.completed_at=null
-        } else if(action==='detach'||action==='stop') {
-          saved.fields={...template(saved.fields),completed_at:null}
         }
         const tasks=data.tasks.filter(t=>t.id!==row.id&&t.id!==removed)
         if(removed!==row.id) tasks.unshift(saved)

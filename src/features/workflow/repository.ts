@@ -45,7 +45,7 @@ export function repository(client:SupabaseClient, invalidate:()=>void):Repositor
   }
   async function list<K extends Table>(table:K,signal:AbortSignal) {
     const rows=await collect<Raw>(async after=>{
-      const query=client.from(table).select('*',{count:'exact'}).order('id').limit(250)
+      const query=client.from(table==='tasks'?'tasks_with_steps':table).select('*',{count:'exact'}).order('id').limit(250)
       if (after) query.gt('id',after)
       const {data,count,error}=await query.abortSignal(signal)
       check(error)
@@ -81,9 +81,11 @@ export function repository(client:SupabaseClient, invalidate:()=>void):Repositor
     },
     async write(row,remove,signal,command) {
       if(row.table==='tasks'&&command) {
-        const changes={...template(row.fields),repeat_rule:row.fields.repeat_rule??null}
+        const {finish,...operation}=command
+        const changes={...template(row.fields),repeat_rule:row.fields.repeat_rule??null,
+          steps:row.fields.steps,finish,completed_at:operation.action==='plain'?row.fields.completed_at:undefined}
         const {data,error}=await client.rpc('task_action',{
-          row_id:row.id,expected:row.version,changes,...command,
+          row_id:row.id,expected:row.version,changes,...operation,
         }).abortSignal(signal)
         check(error)
         if(data?.status==='missing') return {status:'missing',row:null}

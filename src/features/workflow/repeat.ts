@@ -4,8 +4,8 @@ import { firstDay, lastDay, moveDays, weekday, weekdays } from './calendar'
 export const units={day:'天',week:'周',month:'月',year:'年'}
 export type Rule={unit:keyof typeof units,every:number,days:number[],anchor:string,end:string|null,copy:boolean}
 export type Template=Pick<Task['fields'],'title'|'note'|'planned_on'|'due_on'|'project_id'|'priority'>
-export type Action='save'|'one'|'complete'|'skip'|'restore'|'detach'|'delete'|'stop'
-export type Command={action:Action,token:string}
+export type Action='plain'|'save'|'one'|'complete'|'skip'|'restore'|'detach'|'delete'|'stop'
+export type Command={action:Action,token:string,finish?:boolean}
 export const between=(a:string,b:string)=>(Date.parse(b)-Date.parse(a))/86400000
 export const base=(f:Template)=>f.planned_on||f.due_on
 export function describeRule(r:Rule) {
@@ -68,7 +68,7 @@ export function occurrence(f:Task['fields'],day:string):Task['fields'] {
     note:f.repeat_rule?.copy?t.note:null,completed_at:null,repeat_rule:f.repeat_rule,occurrence_on:day,series_id:f.series_id}
 }
 export function copyFields(f:Task['fields']):Task['fields'] {
-  return {...template(f),completed_at:null,repeat_rule:f.repeat_rule?{...f.repeat_rule,anchor:base(f)??''}:null}
+  return {...template(f),steps:f.steps?.map(s=>({...s,id:crypto.randomUUID()})),completed_at:null,repeat_rule:f.repeat_rule?{...f.repeat_rule,anchor:base(f)??''}:null}
 }
 export function restorable(task:Task,tasks:Task[]) {
   return tasks.find(t=>t.fields.previous_id===task.id&&t.fields.series_id===task.fields.series_id&&

@@ -1,4 +1,6 @@
 import { Editor,names,type Selection,type RecordRow } from './Editor'
+import {StepCount} from './Steps'
+import {ProjectBoard} from './Projects'
 import { TaskBoard } from './TaskBoard'
 import { views,type View,type Session } from './board'
 import { toggleTask } from './toggle'
@@ -51,6 +53,7 @@ function HomeRows({rows,flow,open}:{rows:Task[],flow:Workflow,open:Open}) {
       <button className="record-title" onClick={()=>open(t)} title={f.title}>
         <span className="truncate">{f.title}</span>
       </button>
+      <StepCount steps={f.steps}/>
       {f.repeat_rule&&<span className="task-flag" title={describeRule(f.repeat_rule)}><Repeat2 aria-label={describeRule(f.repeat_rule)} size={15}/></span>}
       {f.note&&<StickyNote className="task-flag" aria-label="有备注" size={15}/>}
       <small data-priority={label}>{label}优先级</small>
@@ -98,21 +101,12 @@ export function Records({flow,route,filters,guard}:{flow:Workflow,route:string,f
   const details:Details=(row,afterSave,quickToday)=>{
     if(!selection) {setSaved(false);select({row,afterSave,quickToday})}
   }
-  const taskList=route!=='#/deadlines' && <section className="panel task-list">
-      <div className="row"><h2>{home?'今日任务':taskViews[route as keyof typeof taskViews]}</h2>
-        {home?<a className="more" href="#/tasks/all">全部任务<ChevronRight/></a>:
-          <button className="primary" onClick={()=>open(fresh('projects',{name:'',archived_at:null}))}>新建课题</button>}
+  const taskList=projects?<ProjectBoard flow={flow} open={open}/>:home&&<section className="panel task-list">
+      <div className="row"><h2>今日任务</h2>
+        <a className="more" href="#/tasks/all">全部任务<ChevronRight/></a>
       </div>
-      {projects?<>{flow.data.projects.map(p=><div className="project" key={p.id}>
-        <button className="record-title" onClick={()=>open(p)}>{p.fields.name}</button>
-        {p.fields.archived_at?<span>已归档</span>:<>
-          <button className="link" onClick={()=>open(p)}>改名</button>
-          <button className="link" onClick={()=>{if(confirm('归档课题并保留已有任务关联？'))
-            open({...p,fields:{...p.fields,archived_at:new Date().toISOString()}},true)}}>归档</button></>}
-      </div>)}{!flow.data.projects.length && <p>暂无课题</p>}</>:<>
-        <HomeRows rows={lists.current.slice(0,4)} flow={flow} open={open}/>
-        {!lists.current.length && <p>暂无任务</p>}
-      </>}
+      <HomeRows rows={lists.current.slice(0,4)} flow={flow} open={open}/>
+      {!lists.current.length && <p>暂无任务</p>}
     </section>
   return <>
     {!home && <div className="views">{Object.entries({...taskViews,'#/deadlines':'截止日期'}).map(([hash,name])=>

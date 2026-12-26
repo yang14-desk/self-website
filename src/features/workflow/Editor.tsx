@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, useImperativeHandle, type Ref } from 'react'
+import {Steps} from './Steps'
+import {ProjectFields} from './Projects'
 import { X } from 'lucide-react'
 import { weekday } from './calendar'
 import { TaskOptions,changeDates } from './TaskOptions'
@@ -36,8 +38,12 @@ export function Editor({flow,selection,close,ref,board=false,docked=false}:{
   const one=!!task?.fields.series_id&&single
   const history=!!(task?.fields.series_id&&task.fields.completed_at&&!selection.immediate)
   const series=!!task?.fields.series_id&&!history&&!selection.immediate
+  const [finishing,setFinishing]=useState<Task>()
+  const finish=!!task&&finishing?.id===task.id&&finishing.version===task.version&&!!task.fields.steps?.length&&task.fields.steps.every(s=>s.completed_at)
+  const inactive=task&&task.fields.project_id!==flow.data.tasks.find(t=>t.id===task.id)?.fields.project_id&&
+    flow.data.projects.some(p=>p.id===task.fields.project_id&&p.fields.archived_at)
   const valid=draft.table==='projects'?draft.fields.name.trim():draft.fields.title.trim() &&
-    (draft.table==='tasks'?!problem(draft.fields):draft.fields.due_on)
+    (draft.table==='tasks'?!inactive&&!problem(draft.fields)&&!draft.fields.steps?.some(s=>!s.title.trim()):draft.fields.due_on)
   const instant=selection.immediate&&(!!selection.action||!!selection.remove)&&draft.id===selection.row.id
   const visible=!selection.immediate || !['clean','saving'].includes(phase) || issue
   function apply(patch:Patch,scope=one) {
@@ -95,12 +101,12 @@ export function Editor({flow,selection,close,ref,board=false,docked=false}:{
       if(selection.quickToday&&selection.quickToday!==flow.today&&task?.fields.planned_on===selection.quickToday&&
         !confirm('工作日已变更。仍保存到 '+selection.quickToday+'？')) return
       if(series&&!task?.fields.repeat_rule&&!confirm('停止重复并保留本次任务？')) return prompt.cancel()
-      const value=draft.table==='projects'?{name:draft.fields.name.trim()}:{title:draft.fields.title.trim()}
-      void save(false,{...draft,fields:{...draft.fields,...value}} as RecordRow,one?'one':undefined)
+      const value=draft.table==='projects'?{name:draft.fields.name.trim(),description:draft.fields.description?.trim()||null}:
+        {title:draft.fields.title.trim(),...(task?.fields.steps?{steps:task.fields.steps.map(s=>({...s,title:s.title.trim()}))}:{})}
+      void save(false,{...draft,fields:{...draft.fields,...value}} as RecordRow,one?'one':undefined,finish)
     }}>
       <fieldset disabled={saving||history||instant}>
-        {draft.table==='projects'?<label>课题名称<input autoFocus value={draft.fields.name}
-          onChange={e=>edit({name:e.target.value})}/></label>:
+        {draft.table==='projects'?<ProjectFields fields={draft.fields} edit={edit}/>:
           <label>{name}标题<input autoFocus value={draft.fields.title} onChange={e=>edit({title:e.target.value})}/></label>}
         {draft.table==='tasks' && <>
           {series&&<label className="span-all">修改范围
@@ -120,6 +126,9 @@ export function Editor({flow,selection,close,ref,board=false,docked=false}:{
           <label>优先级<select value={draft.fields.priority} onChange={e=>edit({priority:e.target.value as Task['fields']['priority']})}>
             {Object.entries(priorities).map(([key,label])=><option key={key} value={key}>{label}</option>)}
           </select></label>
+          {inactive&&<p className="span-all rule-error">课题已归档，请重新选择课题。</p>}
+          <Steps steps={draft.fields.steps} readonly={history||!!instant} canFinish={!draft.fields.completed_at} finish={finish}
+            change={(steps,complete)=>{edit({steps});setFinishing(complete?draft:undefined)}}/>
           <TaskOptions key={draft.id+':'+draft.version} fields={draft.fields} today={flow.today} edit={edit}
             original={original!.fields} one={one} history={history}/>
         </>}

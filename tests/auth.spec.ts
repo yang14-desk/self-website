@@ -41,6 +41,7 @@ function fixture() {
         case '/rest/v1/rpc/is_site_owner':
           await state.hold
           return send(state.allowed)
+        case '/rest/v1/tasks_with_steps':
         case '/rest/v1/tasks':
         case '/rest/v1/events':
         case '/rest/v1/projects':
