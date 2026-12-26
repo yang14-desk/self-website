@@ -10,7 +10,7 @@ export type Fields = {
   notes: {body:string}
 }
 export type Table = keyof Fields
-type Meta = {id:string, version:number, updated_at:string}
+type Meta = {id:string, version:number, updated_at:string, created_at?:string}
 export type Row<K extends Table=Table> = {
   [T in K]: Meta & {table:T, fields:Fields[T]}
 }[K]
@@ -44,7 +44,7 @@ export function taskLists(tasks:Task[],today:string,zone:string) {
     .sort((a,b)=>Date.parse(b.fields.completed_at!)-Date.parse(a.fields.completed_at!))
   const count=done.filter(t=>workDay(zone,t.fields.completed_at!)===today).length
   const total=count+current.length
-  return {active,current,future,done,progress:total?'已完成 '+count+' / '+total:'今天还没有安排'}
+  return {active,current,future,done,count,total,progress:total?'已完成 '+count+' / '+total:'今天还没有安排'}
 }
 
 export function deadlines({tasks,events}:Snapshot) {

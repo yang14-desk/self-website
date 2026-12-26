@@ -10,6 +10,8 @@ import { BookOpen, BookMarked, ChevronRight, CircleUserRound, House, ListChecks,
 import { type Repository } from '../features/workflow/repository'
 import { DirtyContext } from '../features/workflow/Draft'
 import { useWorkflow } from '../features/workflow/useWorkflow'
+import type { Session } from '../features/workflow/board'
+import type { LeaveGuard } from '../features/workflow/LeavePrompt'
 import { Records } from '../features/workflow/Records'
 import { Notes } from '../features/workflow/Notes'
 import { Search } from '../features/search/Search'
@@ -50,6 +52,8 @@ export default function Workspace({repo,signal,modified,label,exit,account,zone,
   const [review,reviewing]=useState(false)
   const clock=useFocus(timerKey??scope,settings?.current,signal)
   const flow=useWorkflow(repo,zone??'UTC',signal)
+  const filters=useRef<Session>({})
+  const guard=useRef<LeaveGuard>(null)
   const pending=useRef(new Set<symbol>())
   const mark=useCallback((key:symbol,dirty:boolean)=>{
     if (dirty) pending.current.add(key)
@@ -65,6 +69,10 @@ export default function Workspace({repo,signal,modified,label,exit,account,zone,
   useEffect(() => {
     function change() {
       const next=ownerRoute(location.hash)
+      if(next!==route&&guard.current?.(()=>{location.hash=next})) {
+        history.replaceState(null,'',route)
+        return
+      }
       if (next!==route && pending.current.size && !confirm('放弃本页尚未保存的修改并离开？')) {
         history.replaceState(null,'',route)
         return
@@ -81,6 +89,12 @@ export default function Workspace({repo,signal,modified,label,exit,account,zone,
       window.removeEventListener('keydown',close)
     }
   }, [route])
+  async function requestExit() {
+    if(guard.current?.(requestExit)) return
+    if (canExit ? !canExit() : pending.current.size && !confirm('放弃尚未保存的修改并退出？')) return
+    if (await model.beforeExit()) exit()
+    else ask(true)
+  }
   const home = route === '#/'
   const taskPage = Object.hasOwn(taskViews, route)
   const brand = <a className="brand" href="#/" onClick={()=>toggle(false)}><span><BookOpen size={22}/></span>楊的工作台</a>
@@ -99,11 +113,7 @@ export default function Workspace({repo,signal,modified,label,exit,account,zone,
         <Molarity key={route} menu={menu}/>
         <a href="#/account" aria-current={route==='#/account'?'page':undefined}><CircleUserRound/>账号</a>
       </nav>
-      <footer><p>{label ?? '站主已登录'}</p><button disabled={model.busy} onClick={async()=>{
-        if (canExit ? !canExit() : pending.current.size && !confirm('放弃尚未保存的修改并退出？')) return
-        if (await model.beforeExit()) exit()
-        else ask(true)
-      }}><LogOut/>退出</button></footer>
+      <footer><p>{label ?? '站主已登录'}</p><button disabled={model.busy} onClick={requestExit}><LogOut/>退出</button></footer>
     </aside>
     <main className={home?'desk':''}>
       {(home || route==='#/bookmarks') && <Resources zone={zone} key={route} home={home} provider={provider} model={model} review={review} reviewed={()=>reviewing(false)}/>}
@@ -112,7 +122,7 @@ export default function Workspace({repo,signal,modified,label,exit,account,zone,
           <button className="link" onClick={()=>void flow.refresh()}>重新读取</button></div>}
         {!zone?<p>{retryPreferences?<>无法读取偏好。<button className="link" onClick={retryPreferences}>重试</button></>:'正在读取工作时区…'}</p>:
           flow.status==='loading'?<p>正在读取私人记录…</p>:<>
-            {route!=='#/notes' && <Records flow={flow} route={route}/>}
+            {route!=='#/notes' && <Records flow={flow} route={route} filters={filters.current} guard={guard}/>}
             {(home || route==='#/notes') && <Notes flow={flow} home={home}/>}
             {home && <Focus clock={clock} settings={settings} compact/>}
           </>}

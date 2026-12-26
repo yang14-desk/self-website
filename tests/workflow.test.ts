@@ -70,7 +70,7 @@ test('今日去重、未来排除今日、保留过去计划与无日期，完�
   g.fields.completed_at='2026-01-31T15:59:59Z'
   const tasks=[a,b,c,d,e,g,f]
   const lists=()=>taskLists(tasks,day,'Asia/Shanghai')
-  expect(lists()).toEqual({current:[a,b],future:[c],active:[a,b,c,d,e],done:[f,g],progress:'已完成 1 / 3'})
+  expect(lists()).toEqual({current:[a,b],future:[c],active:[a,b,c,d,e],done:[f,g],count:1,total:3,progress:'已完成 1 / 3'})
   expect(taskLists(tasks,day,'UTC').progress).toBe('已完成 0 / 2')
   expect(taskLists([],day,'UTC').progress).toBe('今天还没有安排')
   const event=fresh('events',{title:'示例',due_on:next,resolved_at:null})

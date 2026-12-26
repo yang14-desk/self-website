@@ -1,9 +1,9 @@
-import {weekday} from '../features/workflow/calendar'
+import {weekday,moveDays} from '../features/workflow/calendar'
 import {following,occurrence,restorable,template,base} from '../features/workflow/repeat'
 import { clearTimer } from './device'
 import { useState } from 'react'
 import Workspace from './Workspace'
-import { empty, newTask, workDay, type Snapshot } from '../features/workflow/model'
+import { empty, fresh, newTask, workDay, type Snapshot } from '../features/workflow/model'
 import type { Repository } from '../features/workflow/repository'
 
 const zone='Asia/Shanghai'
@@ -25,7 +25,32 @@ function demoRepo():Repository {
     })
     return task
   })
-  let data:Snapshot={...empty,tasks}
+  const projects:Snapshot['projects']=[]
+  if(new URLSearchParams(location.search).has('sample')){
+    const [paper,lab,archived]=['论文写作','实验记录','春季调研'].map((name,i)=>
+      ({...fresh('projects',{name,archived_at:i===2?new Date().toISOString():null}),version:1}))
+    projects.push(paper,lab,archived)
+    tasks[0].fields.project_id=paper.id
+    tasks[1].fields.project_id=lab.id
+    tasks[2].fields.project_id=paper.id
+    tasks[3].fields.project_id=lab.id
+    tasks[3].fields.note='整理本周实验数据，附上仪器使用记录。'
+    tasks[4].fields.project_id=paper.id
+    for(const [title,plan,due,project,priority,note] of [
+      ['补交实验记录',-3,-1,lab,'high','核对缺失的记录页并补齐编号。'],
+      ['整理论文图表',0,2,paper,'high','按章节核对图号、图例和数据来源。\n检查英文标注与正文中的引用。'],
+      ['准备下周汇报',1,4,paper,'medium',null],
+      ['复核问卷回收记录',-1,5,archived,'low',null],
+      ['梳理文献索引',null,null,null,'low',null],
+      ['核对补充材料中的缩写、单位和图表注释，并将修订记录整理成便于组会讨论的清单',15,null,paper,'medium',null],
+    ] as const) {
+      const t=newTask(plan===null?null:moveDays(day,plan),project?.id)
+      t.fields={...t.fields,title,priority,note,due_on:due===null?null:moveDays(day,due)}
+      tasks.push({...t,version:1,updated_at:new Date().toISOString()})
+    }
+  }
+  tasks.forEach((t,i)=>{t.created_at=new Date(Date.now()-i*60000).toISOString()})
+  let data:Snapshot={...empty,tasks,projects}
   return {
     async load(){return data},
     async write(row,remove,_signal,command){
@@ -34,7 +59,7 @@ function demoRepo():Repository {
         const original=data.tasks.find(t=>t.id===row.id)
         if(original&&original.version!==row.version) return {status:'conflict',row:original}
         const f=original?.fields??row.fields
-        const saved={...row,fields:{...row.fields},version:row.version+1,updated_at:new Date().toISOString()}
+        const saved={...row,created_at:row.created_at??new Date().toISOString(),fields:{...row.fields},version:row.version+1,updated_at:new Date().toISOString()}
         let added,removed:string|undefined
         if(action==='delete'||action==='skip') removed=row.id
         if(action==='save') {
@@ -49,7 +74,7 @@ function demoRepo():Repository {
           saved.fields={...f,completed_at:saved.updated_at}
           const next=following(f,workDay(zone))
           if(next) {
-            added={...newTask(next),version:1,updated_at:saved.updated_at,fields:{...occurrence(f,next),previous_id:row.id}}
+            added={...newTask(next),created_at:saved.updated_at,version:1,updated_at:saved.updated_at,fields:{...occurrence(f,next),previous_id:row.id}}
           }
         } else if(action==='restore') {
           const child=restorable(saved,data.tasks)
@@ -66,7 +91,7 @@ function demoRepo():Repository {
         return removed===row.id?{status:'deleted',row:null,added,removed}:{status:'saved',row:saved,added,removed}
       }
       const list=data[row.table].filter(r=>r.id!==row.id)
-      const saved={...row,version:row.version+1,updated_at:new Date().toISOString()}
+      const saved={...row,created_at:row.created_at??new Date().toISOString(),version:row.version+1,updated_at:new Date().toISOString()}
       data={...data,[row.table]:remove?list:[saved,...list]}
       return remove?{status:'deleted',row:null}:{status:'saved',row:saved}
     },

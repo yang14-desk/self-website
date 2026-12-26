@@ -33,7 +33,7 @@ type Raw={id:string,version:number,updated_at:string,created_at:string,owner_id:
 function decode<K extends Table>(table:K,raw:Raw):Row<K> {
   const {id,version,updated_at,created_at,owner_id,...fields}=raw
   if (!id || !updated_at || !Number.isSafeInteger(version) || version<1) throw Error('响应无效')
-  return {table,id,version,updated_at,fields:fields as Fields[K]} as Row<K>
+  return {table,id,version,updated_at,created_at,fields:fields as Fields[K]} as Row<K>
 }
 
 export function repository(client:SupabaseClient, invalidate:()=>void):Repository {

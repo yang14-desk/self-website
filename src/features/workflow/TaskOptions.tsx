@@ -39,8 +39,8 @@ function Preview({f,today,one}:{f:Fields,today:string,one:boolean}) {
     <p>{one?'仅修改本次，后续沿用原安排。':dates.length===1?'本次是最后一次。':'完成或跳过后生成下一次。'}</p>
   </div>
 }
-export function TaskOptions({fields:f,edit,today,one,scope,original,history}:{
-  fields:Fields,edit:Edit,today:string,one:boolean,scope:(one:boolean)=>void,original:Fields,history:boolean
+export function TaskOptions({fields:f,edit,today,one,original,history}:{
+  fields:Fields,edit:Edit,today:string,one:boolean,original:Fields,history:boolean
 }) {
   const r=f.repeat_rule
   const [custom,setCustom]=useState(!!r)
@@ -58,16 +58,6 @@ export function TaskOptions({fields:f,edit,today,one,scope,original,history}:{
   }
   const preset=!r?'none':custom?'custom':r.unit==='week'&&r.days.length===5?'work':r.unit
   return <>
-    {f.series_id&&!history&&<label className="span-all">修改范围
-      <select value={one?'one':'all'} onChange={e=>{
-        const single=e.target.value==='one'
-        scope(single)
-        if(single) {setCustom(true);edit({repeat_rule:original.repeat_rule,occurrence_on:original.occurrence_on})}
-        else if(f.repeat_rule) update({days:f.repeat_rule.days.length===1?dayOf(anchor):f.repeat_rule.days},true)
-      }}>
-        <option value="all">本次及以后</option><option value="one">仅本次</option>
-      </select>
-    </label>}
     {!history&&!f.completed_at&&<label className={r?'':'span-all'}>重复
       <select aria-label="重复" value={preset} disabled={one} onChange={e=>choose(e.target.value)}>
         <option value="none">{f.series_id?'停止重复，保留本次':'不重复'}</option>
