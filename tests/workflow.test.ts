@@ -22,7 +22,7 @@ test('双客户端新增、完成、恢复，首次新增回包丢失后按原 I
         row={...fields,version:1,updated_at:new Date().toISOString()}
         return Response.json({message:'响应丢失'},{status:400})
       }
-      const rows=url.pathname.endsWith('/tasks') && row?[row]:[]
+      const rows=(url.pathname.endsWith('/tasks')||url.pathname.endsWith('/tasks_with_steps')) && row?[row]:[]
       return Response.json(rows,{headers:{'content-range':'0-0/'+rows.length}})
     }},
   }),()=>{throw Error('意外失效')})
