@@ -1,11 +1,19 @@
 import { expect, test } from '@playwright/test'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { parseCatalog } from '../shared/bookmarks.ts'
 
 const source = 'data/bookmarks.json'
 const catalog = parseCatalog(JSON.parse(readFileSync(source, 'utf8')))
 const pinned = catalog.bookmarks.filter(b => b.favorite).slice(0, 8)
 const term = '材料 A+B & 表征'
+
+// 分类切换和滚动会触发延迟加载，只排除构建中确实存在的同站图标。
+const icons = new Set(readdirSync('dist/assets').filter(name => /^logo-[\w-]+\.(png|svg)$/.test(name)))
+function localIcon(request: import('@playwright/test').Request, baseURL: string) {
+  const base = new URL('assets/', baseURL).href
+  return request.resourceType() === 'image' && request.url().startsWith(base) &&
+    icons.has(request.url().slice(base.length))
+}
 
 test.beforeEach(async ({ page, context, baseURL }) => {
   // 新建隔离上下文，阻断认证和其他非站点请求。外部新标签仅核对导航目标。
@@ -36,7 +44,7 @@ test('常用区图标不超出预留空间', async ({page}) => {
   }
 })
 
-test('T01 访客、刷新、分类、常用、筛选与新标签', async ({ page }) => {
+test('T01 访客、刷新、分类、常用、筛选与新标签', async ({ page, baseURL }) => {
   await expect(page.getByText(/编辑|草稿|便签|发布更新|任务/)).toHaveCount(0)
   await expect(page.locator('.quick .truncate')).toHaveText(pinned.map(b => b.title))
   await page.getByText('站主登录').click()
@@ -55,7 +63,7 @@ test('T01 访客、刷新、分类、常用、筛选与新标签', async ({ page
   await expect(page.locator('.collection-head h2')).toContainText('全部收藏')
   const filter = page.getByLabel('筛选收藏')
   const requests: string[] = []
-  page.on('request', r => requests.push(r.url()))
+  page.on('request', r => { if (!localIcon(r, baseURL!)) requests.push(r.url()) })
   await filter.fill('不存在的测试站点')
   await filter.press('Enter')
   await expect(page.getByText('没有匹配的收藏')).toBeVisible()
@@ -79,11 +87,11 @@ test('T01 访客、刷新、分类、常用、筛选与新标签', async ({ page
   await expect(page.getByText(/编辑|草稿|便签|发布更新|任务/)).toHaveCount(0)
 })
 
-test('T02 空输入、回车、点击、四个平台和特殊字符', async ({ page, context }) => {
+test('T02 空输入、回车、点击、四个平台和特殊字符', async ({ page, context, baseURL }) => {
   const input = page.getByLabel('文献关键词')
   const button = page.getByRole('button', {name:'搜索',exact:true})
   const calls: string[] = []
-  context.on('request', r => calls.push(r.url()))
+  context.on('request', r => { if (!localIcon(r, baseURL!)) calls.push(r.url()) })
   await input.fill('   ')
   await input.press('Enter')
   await expect(page.getByRole('alert')).toBeVisible()
