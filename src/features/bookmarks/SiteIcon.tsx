@@ -31,13 +31,14 @@ function mark(host: string) {
 export function SiteIcon({ host, title, logo }: { host: string, title: string, logo?: string }) {
   const [failed, setFailed] = useState(false)
   const image = logo ?? (host === 'www.ebi.ac.uk' ? new URL('./helix.svg', import.meta.url).href : undefined)
+  const icon = image
+    ? !failed && <img src={image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+    : mark(host)
   const colors = ['#4379ab', '#5c62a1', '#238477', '#bd6637', '#7651a6']
   const color = colors[title.charCodeAt(0) % colors.length]
   return <span className="site-icon" aria-hidden="true">
-    {image && !failed
-      ? <img src={image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
-      : (!image && mark(host)) || <span className="initial" style={{ color, background: color + '15' }}>
-          {Array.from(title)[0].toUpperCase()}
-        </span>}
+    {icon || <span className="initial" style={{ color, background: color + '15' }}>
+      {Array.from(title)[0].toUpperCase()}
+    </span>}
   </span>
 }

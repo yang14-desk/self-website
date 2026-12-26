@@ -19,6 +19,20 @@ test.beforeEach(async ({ page, context, baseURL }) => {
   await expect(page.locator('.bookmark')).toHaveCount(catalog.bookmarks.length)
 })
 
+test('常用区图标不超出预留空间', async ({page}) => {
+  for (const width of [1366, 390]) {
+    await page.setViewportSize({ width, height: 768 })
+    const icons = page.locator('.quick .site-icon img')
+    const count = await icons.count()
+    test.skip(!count, '当前常用区无图片图标')
+    await icons.evaluateAll(items => Promise.all(items.map(item => (item as HTMLImageElement).decode())))
+    await expect(icons).toHaveCount(count)
+    expect(await icons.evaluateAll(items => items.every(img =>
+      img.clientWidth <= img.parentElement!.clientWidth && img.clientHeight <= img.parentElement!.clientHeight
+    ))).toBe(true)
+  }
+})
+
 test('T01 访客、刷新、分类、常用、筛选与新标签', async ({ page }) => {
   await expect(page.getByText(/编辑|草稿|便签|发布更新|任务/)).toHaveCount(0)
   await expect(page.locator('.quick .truncate')).toHaveText(pinned.map(b => b.title))
@@ -142,10 +156,11 @@ test('桌面和窄屏无横向溢出，移动导航可用', async ({ page }) => 
 })
 
 test('图标异常回退首字母', async ({ page }) => {
-  const target = page.locator('.bookmark:has(.site-icon img)').first()
-  test.skip(!(await target.count()), '当前样例无图片图标')
-  const title = await target.getAttribute('title')
-  const link = page.locator('.bookmark').and(page.getByTitle(title!, {exact:true})).first()
+  const index = await page.locator('.bookmark').evaluateAll(cards =>
+    cards.findIndex(card => card.querySelector('.site-icon img')))
+  test.skip(index < 0, '当前样例无图片图标')
+  const link = page.locator('.bookmark').nth(index)
+  const title = await link.getAttribute('title')
   await link.locator('img').dispatchEvent('error')
   await expect(link.locator('.initial')).toHaveText(Array.from(title!)[0].toUpperCase())
 })

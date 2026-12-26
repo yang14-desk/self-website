@@ -562,10 +562,9 @@ test('P10 图标失败、切换网址、草稿预览和公开视图隔离', asyn
     await page.getByRole('button', {name:'草稿预览'}).click()
   }
   const item = page.locator('.bookmark').filter({hasText:'示例图标'})
+  await page.route('**/logo-chatgpt.png*', route => route.abort())
   await preview('https://chatgpt.com/example')
   await item.scrollIntoViewIfNeeded()
-  await expect(item.locator('img')).toHaveAttribute('src', /logo-chatgpt/)
-  await item.locator('img').dispatchEvent('error')
   await expect(item.locator('.initial')).toHaveText('示')
   await page.getByRole('button', {name:'编辑收藏'}).click()
   await page.getByRole('button', {name:'编辑 示例图标'}).click()
