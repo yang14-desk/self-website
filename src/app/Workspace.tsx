@@ -4,7 +4,7 @@ import { Manager } from '../features/bookmarks/Manager'
 import { Modal } from '../features/bookmarks/Editor'
 import { Focus, useFocus } from '../features/focus/Focus'
 import { Molarity } from '../features/molarity/Molarity'
-import type { Durations } from '../features/focus/clock'
+import type { DurationSettings } from '../features/focus/durations'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { BookOpen, BookMarked, ChevronRight, CircleUserRound, House, ListChecks, LogOut, Menu, StickyNote, Timer, X } from 'lucide-react'
 import { type Repository } from '../features/workflow/repository'
@@ -27,7 +27,7 @@ type Props = {
   repo:Repository, signal:AbortSignal, modified?:(dirty:boolean)=>void,
   publisher?:Publisher, canExit?:()=>boolean,
   label?:string, exit:()=>void, account?: ReactNode,
-  zone?: string, provider?: string, minutes?: Durations, scope:string, timerKey?:string,
+  zone?: string, provider?: string, settings?: DurationSettings, retryPreferences?:()=>void, scope:string, timerKey?:string,
 }
 
 function Resources({zone,home,provider,model,review,reviewed}:{zone?:string,home:boolean,provider?:string,model:Drafts,review:boolean,reviewed:()=>void}) {
@@ -41,14 +41,14 @@ function Resources({zone,home,provider,model,review,reviewed}:{zone?:string,home
   </div>
 }
 
-export default function Workspace({repo,signal,modified,label,exit,account,zone,provider,minutes,scope,timerKey,publisher,canExit}:Props) {
+export default function Workspace({repo,signal,modified,label,exit,account,zone,provider,settings,retryPreferences,scope,timerKey,publisher,canExit}:Props) {
   const [route, go] = useState(ownerRoute(location.hash))
   const [open,toggle] = useState(false)
   const menu = useRef<HTMLButtonElement>(null)
   const model=useDrafts(scope,signal,publisher)
   const [leaving,ask]=useState(false)
   const [review,reviewing]=useState(false)
-  const clock=useFocus(timerKey??scope,minutes,signal)
+  const clock=useFocus(timerKey??scope,settings?.current,signal)
   const flow=useWorkflow(repo,zone??'UTC',signal)
   const pending=useRef(new Set<symbol>())
   const mark=useCallback((key:symbol,dirty:boolean)=>{
@@ -110,15 +110,15 @@ export default function Workspace({repo,signal,modified,label,exit,account,zone,
       {privateView && <div className="research" key={'research:'+route}>
         {flow.status==='failed' && <div className="fetch-error" role="alert">刷新失败，数据可能不是最新。
           <button className="link" onClick={()=>void flow.refresh()}>重新读取</button></div>}
-        {!zone?<p>正在读取工作时区，请在<a className="link" href="#/account">账号</a>中检查偏好。</p>:
+        {!zone?<p>{retryPreferences?<>无法读取偏好。<button className="link" onClick={retryPreferences}>重试</button></>:'正在读取工作时区…'}</p>:
           flow.status==='loading'?<p>正在读取私人记录…</p>:<>
             {route!=='#/notes' && <Records flow={flow} route={route}/>}
             {(home || route==='#/notes') && <Notes flow={flow} home={home}/>}
-            {home && <Focus clock={clock} compact/>}
+            {home && <Focus clock={clock} settings={settings} compact/>}
           </>}
       </div>}
       {route==='#/account' && (account ?? <section className="panel"><h2>账号</h2><p>本机演示不连接账号</p></section>)}
-      {route==='#/focus' && <div className="research"><Focus clock={clock}/></div>}
+      {route==='#/focus' && <div className="research"><Focus clock={clock} settings={settings} retry={retryPreferences}/></div>}
     </main>
     {clock.reminder}
     {leaving && <Modal title="本机收藏尚未发布" close={()=>ask(false)}>

@@ -67,6 +67,22 @@ function fixture() {
   }
   return {mock,state,git}
 }
+test('P9 读取偏好失败可在专注页重试，快速保存时会话失效清空输入',async({page,context,baseURL})=>{
+  const {mock,state}=fixture()
+  await mock(context,baseURL!)
+  await page.route('**/preferences?*',r=>r.fulfill({status:400,json:{code:'offline'}}),{times:1})
+  await page.goto('./#/focus')
+  await page.getByText('站主登录').click()
+  await page.getByText('重试读取计时偏好').click()
+  await page.getByRole('timer').dblclick()
+  await page.keyboard.type('38')
+  state.expired=true
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('站主登录')).toBeVisible()
+  await expect(page.locator('dialog,.workspace')).toHaveCount(0)
+  await expect.poll(()=>state.logouts).toBe(1)
+})
+
 test('模拟 PKCE、两个独立环境回读、冲突和多标签退出',async ({page,context,browser,baseURL})=>{
   const {mock,state}=fixture()
   await mock(context,baseURL!)

@@ -154,4 +154,36 @@ main:not(.desk) .research { max-width:880px; margin:auto }
 .compact .clock-face { width:auto; margin:0; aspect-ratio:auto; background:none!important }
 .compact .clock-face strong { font-size:25px }
 .compact .actions button { min-width:auto; padding:7px 12px }
+.clock-face strong[title] { cursor:pointer; user-select:none; touch-action:manipulation; border-radius:8px; padding:3px }
+.clock-face strong[title]:hover,.clock .adjust:hover { color:var(--blue); background:#eff5ff }
+.clock-face strong.long-time { font-size:clamp(16px,4.5vw,23px) }
+.clock .adjust { border-radius:8px; min-height:36px; padding:6px; display:inline-grid; place-items:center }
+.compact .adjust { min-width:36px }
+.compact .clock-face div { display:flex; align-items:center; width:auto }
+.compact .actions { margin:0 }
+.clock-status { position:fixed; top:18px; left:50%; transform:translateX(-50%); z-index:4; pointer-events:none;
+  width:max-content; max-width:92vw; padding:9px 16px; border:1px solid #d7e5f8; background:#f0f6ff;
+  color:#244e89; font-size:14px; border-radius:10px; box-shadow:0 4px 14px #203a6014 }
+.clock .duration-editor { width:min(380px,94vw); max-height:90dvh; text-align:left; padding:22px }
+.workspace .duration-editor .edit-fields { margin:16px 0 0; background:none; border:0; border-radius:0 }
+.duration-editor .duration-fields { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
+.duration-editor .duration-fields label { grid-column:auto }
+.duration-fields span { position:relative }
+.duration-fields small { position:absolute; right:10px; top:50%; transform:translateY(-50%); color:var(--muted); pointer-events:none }
+.workspace .duration-editor .duration-fields input { padding:10px 42px 10px 10px; font-size:17px; font-weight:600 }
+.duration-editor p { font-size:14px; padding:12px 0 0 }
+.duration-editor p[role=alert] { color:#a23d2f }
+.duration-editor label.replace-draft { display:flex; align-items:center; gap:8px; margin-top:12px }
+.workspace .duration-editor input[type=checkbox] { width:16px; height:16px; flex:none }
+.clock .duration-editor .actions { justify-content:flex-end; margin:18px 0 0; gap:8px }
+.workspace .duration-editor form button { width:auto; min-width:68px; height:auto }
+.duration-editor form button:not(.primary) { background:transparent; color:#42536a }
+.duration-editor form button:not(.primary):hover { background:#eef4fd }
+@media(max-width:480px) {
+  .compact.clock { gap:8px }
+  .compact.clock>.actions { flex-basis:100% }
+  .clock .duration-editor { padding:17px }
+  .compact .clock-face strong { font-size:21px }
+  .compact .clock-face strong.long-time { font-size:16px }
+}
 .focus-alert { position:fixed; z-index:5; bottom:24px; left:50%; transform:translateX(-50%); width:max-content; max-width:90vw; display:flex; gap:15px; background:#203a60; color:white; padding:16px; border-radius:12px }

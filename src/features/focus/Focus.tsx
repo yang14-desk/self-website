@@ -1,9 +1,10 @@
 import { updateLocal } from '../../app/device'
-import { useCallback, useEffect, useState } from 'react'
-import { Timer, X } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Pencil, Timer, X } from 'lucide-react'
+import { DurationEditor } from './DurationEditor'
+import { phaseNames, type DurationSettings } from './durations'
 import { advance, displayTime, initial, remaining, type Action, type Durations, type Round } from './clock'
 
-const phaseNames={focus:'专注',rest:'休息'}
 const primary={ready:'start',paused:'resume',running:'pause'} as const
 const labels={ready:'开始',paused:'继续',running:'暂停'}
 
@@ -60,8 +61,24 @@ export function useFocus(scope:string, minutes:Durations|undefined, signal:Abort
   return {round,minutes,act,reminder,error,loaded}
 }
 
-export function Focus({clock,compact=false}:{clock:ReturnType<typeof useFocus>,compact?:boolean}) {
+export function Focus({clock,compact=false,settings,retry}:{
+  clock:ReturnType<typeof useFocus>,compact?:boolean,settings?:DurationSettings,retry?:()=>void
+}) {
   const {round,minutes,act,error}=clock
+  const adjust=useRef<HTMLButtonElement>(null)
+  const [editing,setEditing]=useState(false)
+  const [status,setStatus]=useState('')
+  function edit() {
+    if(!settings || settings.busy)return
+    setStatus('')
+    adjust.current?.focus({preventScroll:true})
+    setEditing(true)
+  }
+  useEffect(()=>{
+    if(!status)return
+    const timeout=window.setTimeout(()=>setStatus(''),3000)
+    return ()=>window.clearTimeout(timeout)
+  },[status])
   const [,draw]=useState(0)
   useEffect(()=>{
     if(round.state!=='running') return
@@ -71,16 +88,21 @@ export function Focus({clock,compact=false}:{clock:ReturnType<typeof useFocus>,c
     return ()=>{ window.clearInterval(interval); document.removeEventListener('visibilitychange',tick) }
   },[round.state])
   if (!clock.loaded && !error) return <p>正在恢复计时…</p>
-  if (!minutes && round.state==='ready') return <a className="more" href="#/account">请检查计时偏好</a>
+  const loading=retry?<button className="link" onClick={retry}>重试读取计时偏好</button>:'正在读取计时偏好…'
+  if (!minutes && round.state==='ready') return <p>{loading}</p>
   const durations=minutes??{focus:25,rest:5}
   const left=remaining(round,durations,Date.now())
   const fraction=round.state==='ready'?1:left/round.duration
   const name=phaseNames[round.phase]
+  const trigger=settings?<button ref={adjust} className="more adjust" onClick={edit} aria-haspopup="dialog"
+    aria-label="调整时长" title="调整时长" disabled={settings.busy}>{compact?<Pencil/>:'调整时长'}</button>:loading
+  const display=displayTime(left)
   return <section className={'panel clock '+(compact?'compact':'')} aria-label="番茄钟">
     <div className="row"><h2><Timer/>{name}</h2>
-      <a className="more" href={compact?'#/focus':'#/account'}>{compact?'专注页':'调整时长'}</a></div>
+      {compact?<a className="more" href="#/focus">专注页</a>:trigger}</div>
     <div className="clock-face" style={{background:'conic-gradient(var(--blue) '+fraction*100+'%, #e4ecf8 0)'}}>
-      <div><strong role="timer">{displayTime(left)}</strong>
+      <div><strong role="timer" title={settings?'双击调整时长':undefined} onDoubleClick={edit}
+        className={display.length>6?'long-time':undefined}>{display}</strong>{compact && trigger}
       {!compact && <span>{round.state==='ready'?'准备开始':round.state==='paused'?'已暂停':name+'中'}</span>}</div>
     </div>
     <div className="row actions">
@@ -89,6 +111,12 @@ export function Focus({clock,compact=false}:{clock:ReturnType<typeof useFocus>,c
         {round.state==='ready' && round.phase==='rest'?'重置为专注':'重置'}</button>
     </div>
     {error && <div role="alert">无法保存本机计时，请检查浏览器存储。<button onClick={()=>void act('check')}>重试</button></div>}
-    {!compact && minutes && <p>专注 {durations.focus} 分钟 · 休息 {durations.rest} 分钟<br/>时长调整从下轮或重置后生效。计时仅在此浏览器恢复。</p>}
+    {!compact && minutes && <p>专注 {durations.focus} 分钟 · 休息 {durations.rest} 分钟<br/>
+      {round.state==='ready'?'双击时间可调整时长。':'时长调整从下轮或重置后生效。'}计时仅在此浏览器恢复。</p>}
+    {status && <div className="clock-status" role="status">{status}</div>}
+    {editing && settings && <DurationEditor settings={settings} round={round} close={saved=>{
+      setEditing(false)
+      if(saved)setStatus(round.state==='ready'?'已更新时长':'已保存，本轮进度不变')
+    }}/>}
   </section>
 }

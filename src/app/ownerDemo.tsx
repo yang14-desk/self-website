@@ -75,7 +75,11 @@ function demoRepo():Repository {
 export default function OwnerDemo({exit}:{exit:()=>void}) {
   const [repo]=useState(demoRepo)
   const [session]=useState(()=>new AbortController())
+  const [minutes,setMinutes]=useState({focus:25,rest:5,version:1})
   const scope="demo:"+import.meta.env.BASE_URL
-  return <Workspace scope={scope} minutes={{focus:25,rest:5}} repo={repo} signal={session.signal} zone={zone} label="本机演示 · 私人记录刷新重置"
+  return <Workspace scope={scope} settings={{current:minutes,save:async(_,patch)=>{
+    setMinutes(previous=>({...previous,...patch,version:previous.version+1}))
+    return undefined
+  }}} repo={repo} signal={session.signal} zone={zone} label="本机演示 · 私人记录刷新重置"
     exit={()=>{session.abort();void clearTimer(scope);exit()}}/>
 }
