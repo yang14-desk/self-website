@@ -39,18 +39,18 @@
   ],
   "bookmarks": [
     {
-      "id": "legacy-1",
-      "categoryId": "tool",
-      "title": "Rice ID conversion tool - 水稻基因ID转换工具",
-      "url": "https://bioinformatics.fafu.edu.cn/riceidtable/",
-      "favorite": false,
-      "order": 1
-    },
-    {
       "id": "legacy-2",
       "categoryId": "tool",
       "title": "trimAl - 多序列比对修剪工具",
       "url": "https://vicfero.github.io/trimal/",
+      "favorite": false,
+      "order": 1
+    },
+    {
+      "id": "legacy-1",
+      "categoryId": "tool",
+      "title": "Rice ID conversion tool - 水稻基因ID转换工具",
+      "url": "https://bioinformatics.fafu.edu.cn/riceidtable/",
       "favorite": false,
       "order": 2
     },
