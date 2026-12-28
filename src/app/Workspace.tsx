@@ -1,3 +1,4 @@
+import { MineEntry } from '../features/minesweeper/MineEntry'
 import { useDrafts, type Drafts } from '../features/bookmarks/useDrafts'
 import type { Publisher } from '../features/bookmarks/publishing'
 import { Manager } from '../features/bookmarks/Manager'
@@ -111,6 +112,7 @@ export default function Workspace({repo,signal,modified,label,exit,account,zone,
           aria-current={href===route || (href==='#/tasks' && (taskPage || route==='#/deadlines'))?'page':undefined}>
           <Icon/>{name}</a>)}
         <Molarity key={route} menu={menu}/>
+        <MineEntry key={scope} reminder={clock.reminder} role="owner" route={route} menu={menu}/>
         <a href="#/account" aria-current={route==='#/account'?'page':undefined}><CircleUserRound/>账号</a>
       </nav>
       <footer><p>{label ?? '站主已登录'}</p><button disabled={model.busy} onClick={requestExit}><LogOut/>退出</button></footer>
@@ -130,7 +132,6 @@ export default function Workspace({repo,signal,modified,label,exit,account,zone,
       {route==='#/account' && (account ?? <section className="panel"><h2>账号</h2><p>本机演示不连接账号</p></section>)}
       {route==='#/focus' && <div className="research"><Focus clock={clock} settings={settings} retry={retryPreferences}/></div>}
     </main>
-    {clock.reminder}
     {leaving && <Modal title="本机收藏尚未发布" close={()=>ask(false)}>
       <p>{model.warning || (model.draft?.sending?'请先核对上次提交结果。':'退出之前，可以先检查将要公开的内容。')}</p>
       <div className="row actions">

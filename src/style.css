@@ -123,3 +123,6 @@ h2 span { background: #f0f3f7; padding: 1px 8px; border-radius: 7px; font-size: 
   .bookmark { min-height: 76px; padding: 14px 16px }
   .filter { width: 100% }
 }
+
+nav .mol-trigger[aria-expanded=true] { background:#e6eefb; color:#2f61ad; font-weight:600 }
+nav .mol-trigger[aria-expanded=true] svg { color:inherit }

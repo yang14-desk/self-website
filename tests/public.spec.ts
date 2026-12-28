@@ -213,3 +213,144 @@ test('正式站子路径、公开密钥与 GitHub 登录回跳，拦截所有网
     expect(unexpected).toEqual([])
   } finally {await context.close()}
 })
+
+test('P17 冷启动、分包重试、许可、焦点与筛选',async({page})=>{
+  const launch=page.getByRole('button',{name:'扫雷',exact:true})
+  expect(await page.evaluate(()=>performance.getEntriesByType('resource').some(e=>/Minesweeper-/.test(e.name)))).toBe(false)
+  const filter=page.getByLabel('筛选收藏')
+  await filter.fill('测试筛选')
+  await page.route(/Minesweeper-.*\.js$/,r=>r.abort(),{times:1})
+  await launch.click()
+  await page.getByText('重试',{exact:true}).click({timeout:4000})
+  const grid=page.getByRole('grid')
+  await expect(grid).toBeFocused()
+  await page.getByLabel('说明与许可').click()
+  expect(await page.locator('.ms-panel pre').textContent()).toBe(readFileSync('src/features/minesweeper/upstream/LICENSE','utf8').replaceAll('\r\n','\n'))
+  await page.keyboard.press('Escape')
+  await expect(grid).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(launch).toBeFocused()
+  await expect(filter).toHaveValue('测试筛选')
+})
+
+test('P17 键盘全局通关、成绩刷新和跨标签更新',async({page,context,baseURL})=>{
+  const launch=page.getByRole('button',{name:'扫雷',exact:true})
+  await launch.click()
+  await expect(page.getByRole('grid')).toBeFocused()
+  await page.keyboard.press('f')
+  await expect(page.getByLabel('剩余雷数 9',{exact:true})).toBeVisible()
+  await page.keyboard.press('F2')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#ms-0')).toHaveAccessibleName(/红旗/)
+  await page.keyboard.press('f')
+  await expect(page.locator('#ms-0')).toHaveAccessibleName(/问号/)
+  await page.keyboard.press('f')
+  // 仅测试环境控制随机源。首翻最末格，雷位为前十格。
+  await page.evaluate(()=>{Math.random=()=>0})
+  for(const key of ['ArrowRight','ArrowDown']) for(let i=0;i<8;i++) await page.keyboard.press(key)
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('排雷成功！')).toBeVisible()
+  await expect(page.locator('.ms-foot')).toContainText('本机最佳 1 秒')
+  await page.reload()
+  await launch.click()
+  await expect(page.locator('.ms-foot')).toContainText('本机最佳 1 秒')
+  await expect(page.getByLabel('用时秒数 0')).toBeVisible()
+  const peer=await context.newPage()
+  await peer.goto(baseURL!)
+  await peer.evaluate(()=>localStorage.setItem('minesweeper:/self-website/:v1:guest:Beginner','32'))
+  await expect(page.locator('.ms-foot')).toContainText('本机最佳 32 秒')
+  await peer.close()
+  await page.getByText('中级',{exact:true}).click()
+  await expect(page.getByRole('gridcell')).toHaveCount(256)
+  await expect(page.locator('.ms-foot')).toContainText('本机最佳 —')
+})
+
+test('P17 鼠标取消、双击、组合键与中键快开',async({page})=>{
+  await page.getByRole('button',{name:'扫雷',exact:true}).click()
+  const first=page.locator('#ms-0')
+  await first.hover()
+  await page.mouse.down()
+  await page.mouse.move(10,10)
+  await page.mouse.up()
+  await expect(first).toHaveAccessibleName(/未翻开/)
+  await page.evaluate(()=>{Math.random=()=>0})
+  for(const method of ['double','both','middle']) {
+    await first.click()
+    await expect(first).toHaveAccessibleName(/数字 3/)
+    for(const i of [1,9,10]) await page.locator('#ms-'+i).click({button:'right'})
+    const cell=page.locator('#ms-11')
+    // 数字下方错插一旗，数目正确时应触雷。
+    await cell.click()
+    await page.locator('#ms-10').click({button:'right'})
+    await page.locator('#ms-19').click({button:'right'})
+    // 此格相邻四雷 1、2、3、10，补足旗数。
+    await page.locator('#ms-2').click({button:'right'})
+    await page.locator('#ms-20').click({button:'right'})
+    if(method==='double') await cell.dblclick()
+    if(method==='middle') await cell.click({button:'middle'})
+    if(method==='both') {
+      await cell.hover()
+      await page.mouse.down()
+      await page.mouse.down({button:'right'})
+      await page.mouse.up({button:'right'})
+      await page.mouse.up()
+    }
+    await expect(page.getByText('踩到雷了')).toBeVisible()
+    await expect(page.locator('#ms-19')).toHaveAccessibleName(/误标/)
+    await page.getByLabel('笑脸重开').click()
+  }
+})
+
+test('P17 触屏长按、最大自定义与窄屏滚动',async({browser,baseURL})=>{
+  const page=await browser.newPage({hasTouch:true,viewport:{width:360,height:740}})
+  try {
+    await page.goto(baseURL!)
+    const menu=page.getByLabel('打开侧栏')
+    await menu.tap()
+    await page.getByRole('button',{name:'扫雷',exact:true}).tap()
+    const first=page.locator('#ms-0')
+    const box=(await first.boundingBox())!
+    const session=await page.context().newCDPSession(page)
+    const start={x:box.x+15,y:box.y+15}
+    await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[start]})
+    await page.waitForTimeout(410)
+    await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+    await expect(first).toHaveAccessibleName(/红旗/)
+    await expect(page.getByLabel('用时秒数 0')).toBeVisible()
+    await page.getByText('自定义',{exact:true}).tap()
+    const field=(name:string)=>page.getByRole('textbox',{name,exact:true})
+    for(const value of ['','0','2.5','81']){
+      await field('雷数').fill(value)
+      await page.getByText('开始',{exact:true}).tap()
+      await expect(page.getByRole('alert')).toContainText('雷数')
+    }
+    await field('宽').fill('30')
+    await field('高').fill('24')
+    await field('雷数').fill('719')
+    await page.getByText('开始',{exact:true}).tap()
+    await page.getByText('确认换局').tap()
+    await expect(page.getByRole('gridcell')).toHaveCount(720)
+    const scroller=page.locator('.ms-scroll')
+    for(const size of [[375,812],[740,360],[360,740]]) {
+      await page.setViewportSize({width:size[0],height:size[1]})
+      await expect(page.getByLabel('关闭扫雷')).toBeInViewport()
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
+      for(const id of [0,29,690,719]) {
+        const corner=page.locator('#ms-'+id)
+        await corner.scrollIntoViewIfNeeded()
+        await expect(corner).toBeInViewport()
+      }
+    }
+    await scroller.evaluate(el=>el.scrollTo(0,0))
+    const rect=(await scroller.boundingBox())!
+    for(let i=0;i<6;i++) await session.send('Input.dispatchTouchEvent',{
+      type:i?'touchMove':'touchStart',touchPoints:[{x:rect.x+235-i*30,y:rect.y+195-i*20}]})
+    await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+    await expect.poll(()=>scroller.evaluate(el=>el.scrollLeft)).toBeGreaterThan(0)
+    await expect(page.getByLabel('剩余雷数 719')).toBeVisible()
+    await page.locator('#ms-719').tap()
+    await expect(page.getByText('排雷成功！')).toBeVisible()
+    await page.getByLabel('关闭扫雷').tap()
+    await expect(menu).toBeFocused()
+  } finally {await page.close()}
+})

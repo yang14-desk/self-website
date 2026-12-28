@@ -1,3 +1,4 @@
+import { MineEntry } from '../features/minesweeper/MineEntry'
 import { useEffect, useRef, useState } from 'react'
 import { Atom, BookOpen, BookOpenText, Boxes, Database, Dna, FlaskConical, Folder, Layers3,
   LayoutGrid, LogIn, Menu, Star, Wrench, X, type LucideIcon } from 'lucide-react'
@@ -59,6 +60,7 @@ export function PublicPage({signIn, message}: {signIn?:()=>void, message?:string
         <a href="#/favorites" aria-current={active === '#/favorites' ? 'page' : undefined}><Star/>常用网站</a>
         <a href="#/" aria-current={active === '#/' ? 'page' : undefined}><LayoutGrid/>全部收藏<span>{data?.bookmarks.length}</span></a>
         <Molarity key={route} menu={menu}/>
+        <MineEntry role="guest" route={route} menu={menu}/>
         <h3>收藏分类</h3>
         {links.map(({ href, name, Icon, count }) =>
           <a key={href} href={href} aria-current={active === href ? 'page' : undefined}>

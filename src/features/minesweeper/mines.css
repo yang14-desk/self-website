@@ -1,0 +1,119 @@
+html:has(.ms-window[open]) { overflow:hidden }
+.ms-window {
+  --pad:26px; --side-room:calc(100vw - 24px - 2 * var(--pad));
+  --board-height:calc(100dvh - 400px);
+  --cell:clamp(28px,min((var(--side-room) - 16px) / var(--cols),var(--board-height) / var(--rows)),39px);
+  margin:auto; padding:var(--pad); border:0; border-radius:20px;
+  width:min(calc(100vw - 24px),max(460px,calc(var(--cols) * var(--cell) + 84px)));
+  max-width:none; max-height:calc(100dvh - 32px); overflow:auto; overscroll-behavior:contain;
+  color:#1d293b; background:#fff; box-shadow:0 24px 80px #0e244644; font-size:14px;
+}
+.ms-window::backdrop { background:#1b34573d; backdrop-filter:blur(2.5px) }
+.ms-window :is(button,.ms-icon,.ms-heading,.ms-foot,.ms-foot>div,.ms-actions,.ms-meter,.ms-meter>div) {
+  display:flex; align-items:center; gap:9px;
+}
+.ms-window button { border-radius:10px; justify-content:center; min-height:36px }
+.ms-window button:disabled { visibility:hidden }
+.ms-heading { margin-bottom:22px }
+.ms-heading>div:nth-child(2) { margin-right:auto }
+.ms-heading h2 { font-size:22px; line-height:1.25; font-weight:700 }
+.ms-heading p,.ms-heading button { color:#637490 }
+.ms-heading button { width:34px }
+.ms-heading button:hover,.ms-actions button:not(.ms-primary):hover,.ms-levels button:hover { background:#e0ebfb }
+.ms-icon { background:#e6efff; color:#326bd6; width:48px; height:48px; border-radius:13px; justify-content:center; margin-right:4px }
+.ms-icon svg { width:26px; height:26px }
+.ms-levels { display:grid; grid-template-columns:repeat(4,1fr); padding:4px; background:#eef4fc; border-radius:13px; margin-bottom:18px }
+.ms-levels button { font-size:16px; color:#1f375a; min-height:38px }
+.ms-window .ms-levels [aria-pressed=true] { background:#3976dc; color:white; font-weight:600; box-shadow:0 1px 3px #17428626 }
+.ms-meter {
+  height:72px; justify-content:space-between; padding:0 15px; border-radius:9px;
+  background:linear-gradient(120deg,#dcdee4,#c4c6ce); border:1px solid #969ba9;
+  box-shadow:inset 0 0 0 4px #edeef2,inset 0 0 0 5px #afb2bd,inset 0 0 0 6px #fcfcfe;
+}
+.ms-meter>div { flex:1; min-width:0 }
+.ms-meter>div:last-child { justify-content:flex-end }
+.ms-meter>div>svg { width:26px; height:26px; color:#181819; fill:none }
+.ms-meter>div:first-child>svg { fill:black }
+.ms-led { display:flex; height:36px; padding:5px 7px; gap:2px; background:#080506; box-shadow:inset 1px 2px 1px black,1px 1px white,-1px -1px #666 }
+.ms-led svg { width:17px; height:100% }
+.ms-raised {
+  background:linear-gradient(135deg,#cdced2,#bcbcc0);
+  border:solid clamp(3px,calc(var(--cell) * .1),4px); border-color:#fff #747479 #747479 #fff;
+}
+.ms-meter button { width:49px; height:49px; border-radius:1px; box-shadow:0 0 0 1px #747479,1px 1px 0 1px white }
+.ms-meter button:active { border-color:#747479 white white #747479 }
+.ms-meter button svg { width:36px; height:36px }
+.ms-scroll {
+  width:fit-content; margin:auto; max-width:100%; overflow:auto; overscroll-behavior:contain;
+  max-height:max(112px,calc(var(--board-height) + 18px)); padding:4px;
+  border:4px solid; border-color:#808086 #f8f8fb #f8f8fb #808086;
+  box-shadow:0 1px 0 1px #8d8e93; background:#c1c1c5;
+}
+.ms-grid { width:max-content; user-select:none; touch-action:manipulation; -webkit-touch-callout:none; cursor:default }
+.ms-grid:focus-visible { outline:none }
+.ms-grid [role=row] { display:flex }
+.ms-cell {
+  width:var(--cell); height:var(--cell); display:grid; place-items:center;
+  color:#222; font:bold calc(var(--cell) * .75)/1 Consolas,monospace;
+}
+.ms-cell:not(.ms-raised) { background:#d6d6d8; box-shadow:inset 1px 1px #86868a }
+.ms-cell.ms-hit { background:#ff5a51 }
+.ms-cell svg { width:86%; height:86%; pointer-events:none; fill:black }
+.ms-cell[data-number="1"] { color:#081cdd }
+.ms-cell[data-number="2"] { color:#007611 }
+.ms-cell[data-number="3"] { color:#c40c10 }
+.ms-cell[data-number="4"] { color:#15157b }
+.ms-cell[data-number="5"] { color:#770908 }
+.ms-cell[data-number="6"] { color:#00686d }
+.ms-cell[data-number="7"] { color:#111 }
+.ms-cell[data-number="8"] { color:#545457 }
+.ms-grid:focus-visible .ms-cursor { outline:3px solid #215bc0; outline-offset:-3px; position:relative }
+.ms-hint { text-align:center; color:#496083; margin:11px auto 15px; font-size:14px }
+.ms-touch { display:none }
+.ms-end { font-size:15px; font-weight:700; color:#1d478b }
+.ms-foot { justify-content:space-between; font-size:15px; font-weight:500 }
+.ms-foot>div svg { color:#f29a08; width:22px }
+.ms-primary { background:#326ac1; color:white; height:40px; padding:0 21px; font-size:15px }
+.ms-primary:hover { background:#2358a9 }
+.ms-warning,.ms-panel [role=alert] { color:#ad341b; margin-top:8px }
+.ms-content[inert] { position:absolute; visibility:hidden; pointer-events:none; inset:0; overflow:hidden }
+.ms-panel { max-width:440px; margin:auto; line-height:1.7 }
+.ms-panel h3 { font-size:18px; font-weight:600 }
+.ms-panel p { margin:10px 0; color:#485d78 }
+.ms-panel pre { padding:12px; font:12px/1.5 monospace; white-space:pre-wrap; overflow:auto; max-height:28dvh; margin:15px 0; background:#f2f6fb }
+.ms-panel form { display:block; height:auto; width:auto; margin:0; padding:0; box-shadow:none }
+.ms-fields { display:grid; grid-template-columns:repeat(3,1fr); margin:14px 0; gap:12px }
+.ms-fields input { display:block; width:100%; margin-top:4px; padding:6px 10px; border:1px solid #a9bddc; border-radius:8px }
+.ms-actions { margin-top:18px; justify-content:flex-end }
+.ms-actions button { padding-inline:16px }
+@media (any-pointer:coarse) {
+  .ms-mouse { display:none }
+  .ms-touch { display:inline }
+}
+@media (max-width:500px), (max-height:680px) {
+  .ms-window { --pad:14px; --board-height:calc(100dvh - 336px); border-radius:16px }
+  .ms-heading { margin-bottom:14px; gap:5px }
+  .ms-heading h2 { font-size:19px }
+  .ms-heading p { font-size:12px }
+  .ms-icon { width:40px; height:40px }
+  .ms-levels { margin-bottom:12px }
+  .ms-levels button { font-size:14px }
+  .ms-meter { height:60px; padding:0 11px }
+  .ms-meter>div { gap:4px }
+  .ms-meter>div>svg { width:20px; height:20px }
+  .ms-led { height:30px; padding:4px; gap:1px }
+  .ms-led svg { width:14px }
+  .ms-meter button { width:39px; height:39px }
+  .ms-meter button svg { width:30px; height:30px }
+  .ms-hint { font-size:12px; margin:10px 0 }
+  .ms-foot,.ms-primary { font-size:13px }
+  .ms-foot .ms-primary { padding:0 12px; gap:5px }
+  .ms-foot>div { gap:5px }
+}
+@media (max-height:440px) {
+  .ms-heading { position:sticky; top:0; z-index:1; background:white }
+  .ms-window { --pad:10px; --board-height:112px }
+  .ms-heading,.ms-levels { margin-bottom:6px }
+}
+
+.ms-window .focus-alert { align-items:center; padding:5px 14px; bottom:12px }
