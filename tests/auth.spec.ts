@@ -229,12 +229,14 @@ test('保存时收到会话过期响应，立即退出所有标签，清理未�
   const peer=await context.newPage()
   await peer.goto(baseURL+'#/account')
   await expect(peer.getByLabel('工作时区')).toBeVisible()
+  await press(peer,'扫雷')
+  await peer.locator('#ms-0').click()
   await page.getByLabel('默认搜索平台').selectOption('arXiv')
   state.expired=true
   await page.getByText('保存偏好').click()
   await expect.poll(()=>state.logouts).toBe(1)
   for (const tab of [page,peer]) {
-    await expect(tab.locator('.workspace')).toHaveCount(0)
+    await expect(tab.locator('.workspace,.ms-window')).toHaveCount(0)
     await expect(tab.getByText('站主登录')).toBeVisible()
     await expect(tab).toHaveURL(baseURL!)
     await tab.reload()
@@ -249,9 +251,12 @@ test('页面进入后退缓存立即卸载，恢复前重新确认站主身份',
   await page.goto('./#/account')
   await page.getByText('站主登录').click()
   await expect(page.getByLabel('工作时区')).toBeVisible()
+  await press(page,'扫雷')
+  await page.locator('#ms-0').click()
   const reads=state.reads
   await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})))
   await expect(page.locator('.workspace')).toHaveCount(0)
+  await expect(page.locator('.ms-window')).toHaveCount(0)
   state.allowed=false
   await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})))
   await expect(page.getByText(/未获站主授权/)).toBeVisible()
@@ -859,6 +864,9 @@ test('P15 排序失败、重试、跨范围撤销与旧标签保护',async({page
   await press(page,'收藏条目')
   await expect(page.locator('.entry').first()).toContainText(first.title)
   await rename(page,first.title,'保留改名')
+  await press(page,'扫雷')
+  await page.locator('#ms-40').click()
+  await page.keyboard.press('Escape')
   await press(page,'下移 保留改名')
   await press(page,'草稿预览')
   await press(page,'编辑收藏')

@@ -7,7 +7,7 @@ import { custom, occupied } from './model'
 import { playClock, scoreBook, type Role } from './session'
 import { Board } from './Board'
 import { Display, Face, FlagPixel, TimerDisplay } from './Pixels'
-import './mines.css'
+import styles from './mines.css?inline'
 
 type Overlay='custom'|'info'|{next:Difficulty}
 const labels=['初级','中级','高级']
@@ -96,6 +96,8 @@ export default function Minesweeper({open,close,role,children}:{children:ReactNo
         request(difficulty)
       }
     }}>
+    {/* 样式随分包一起重试，避免网络恢复后只加载脚本。 */}
+    <style>{styles}</style>
     {children}
     <div className="ms-heading">
       <div className="ms-icon"><Flag/></div>

@@ -219,13 +219,16 @@ test('P17 冷启动、分包重试、许可、焦点与筛选',async({page})=>{
   expect(await page.evaluate(()=>performance.getEntriesByType('resource').some(e=>/Minesweeper-/.test(e.name)))).toBe(false)
   const filter=page.getByLabel('筛选收藏')
   await filter.fill('测试筛选')
-  await page.route(/Minesweeper-.*\.js$/,r=>r.abort(),{times:1})
+  const bundle=/Minesweeper-.*\.js$/
+  await page.route(bundle,r=>r.abort())
   await launch.click()
-  await page.getByText('重试',{exact:true}).click({timeout:4000})
+  await expect(page.getByText('重试',{exact:true})).toBeVisible()
+  await page.unroute(bundle)
+  await page.getByText('重试',{exact:true}).click()
   const grid=page.getByRole('grid')
   await expect(grid).toBeFocused()
   await page.getByLabel('说明与许可').click()
-  expect(await page.locator('.ms-panel pre').textContent()).toBe(readFileSync('src/features/minesweeper/upstream/LICENSE','utf8').replaceAll('\r\n','\n'))
+  expect(await page.locator('.ms-panel pre').textContent()).toBe(readFileSync('src/features/minesweeper/upstream/LICENSE','utf8'))
   await page.keyboard.press('Escape')
   await expect(grid).toBeFocused()
   await page.keyboard.press('Escape')
@@ -233,8 +236,9 @@ test('P17 冷启动、分包重试、许可、焦点与筛选',async({page})=>{
   await expect(filter).toHaveValue('测试筛选')
 })
 
-test('P17 键盘全局通关、成绩刷新和跨标签更新',async({page,context,baseURL})=>{
+test('P17 键盘通关、成绩刷新和跨标签更新',async({page,context,baseURL})=>{
   const launch=page.getByRole('button',{name:'扫雷',exact:true})
+  await page.evaluate(()=>{Math.random=()=>0})
   await launch.click()
   await expect(page.getByRole('grid')).toBeFocused()
   await page.keyboard.press('f')
@@ -246,7 +250,6 @@ test('P17 键盘全局通关、成绩刷新和跨标签更新',async({page,conte
   await expect(page.locator('#ms-0')).toHaveAccessibleName(/问号/)
   await page.keyboard.press('f')
   // 仅测试环境控制随机源。首翻最末格，雷位为前十格。
-  await page.evaluate(()=>{Math.random=()=>0})
   for(const key of ['ArrowRight','ArrowDown']) for(let i=0;i<8;i++) await page.keyboard.press(key)
   await page.keyboard.press('Enter')
   await expect(page.getByText('排雷成功！')).toBeVisible()
@@ -266,6 +269,7 @@ test('P17 键盘全局通关、成绩刷新和跨标签更新',async({page,conte
 })
 
 test('P17 鼠标取消、双击、组合键与中键快开',async({page})=>{
+  await page.evaluate(()=>{Math.random=()=>0})
   await page.getByRole('button',{name:'扫雷',exact:true}).click()
   const first=page.locator('#ms-0')
   await first.hover()
@@ -273,7 +277,6 @@ test('P17 鼠标取消、双击、组合键与中键快开',async({page})=>{
   await page.mouse.move(10,10)
   await page.mouse.up()
   await expect(first).toHaveAccessibleName(/未翻开/)
-  await page.evaluate(()=>{Math.random=()=>0})
   for(const method of ['double','both','middle']) {
     await first.click()
     await expect(first).toHaveAccessibleName(/数字 3/)
@@ -353,4 +356,58 @@ test('P17 触屏长按、最大自定义与窄屏滚动',async({browser,baseURL}
     await page.getByLabel('关闭扫雷').tap()
     await expect(menu).toBeFocused()
   } finally {await page.close()}
+})
+test('P17 迟到的加载不重开，隐藏与关闭重叠时不续表',async({page})=>{
+  await page.clock.install()
+  const launch=page.getByRole('button',{name:'扫雷',exact:true})
+  const bundle=/Minesweeper-.*\.js$/
+  let resolve!:()=>void
+  const hold=new Promise<void>(done=>{resolve=done})
+  await page.route(bundle,async r=>{await hold;await r.continue()})
+  const pending=page.waitForRequest(bundle)
+  await launch.click()
+  await pending
+  await page.keyboard.press('Escape')
+  await expect(launch).toBeFocused()
+  const loaded=page.waitForResponse(bundle)
+  resolve()
+  await loaded
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await launch.click()
+  await page.locator('#ms-0').click()
+  const hidden=(value:boolean)=>page.evaluate(h=>{
+    Object.defineProperty(document,'hidden',{value:h,configurable:true})
+    document.dispatchEvent(new Event('visibilitychange'))
+  },value)
+  await hidden(true)
+  await page.clock.fastForward(5000)
+  await page.keyboard.press('Escape')
+  await hidden(false)
+  await page.clock.fastForward(5000)
+  await launch.click()
+  await expect(page.getByLabel('用时秒数 1',{exact:true})).toBeVisible()
+  await page.clock.fastForward(2000)
+  await expect(page.getByLabel('用时秒数 3',{exact:true})).toBeVisible()
+  await page.getByText('重新开始',{exact:true}).click()
+  await page.getByText('确认换局').click()
+  await expect(page.getByLabel('用时秒数 0')).toBeVisible()
+})
+
+test('P17 存储拒写时保留内存最佳成绩，游戏不提交网络写入',async({page})=>{
+  const writes:string[]=[]
+  page.on('request',req=>{if(req.method()!=='GET') writes.push(req.method())})
+  await page.evaluate(()=>{
+    Math.random=()=>0
+    Storage.prototype.setItem=()=>{throw new DOMException('模拟拒绝','QuotaExceededError')}
+  })
+  await page.getByRole('button',{name:'扫雷',exact:true}).click()
+  await page.locator('#ms-80').click()
+  await expect(page.locator('.ms-warning')).toContainText('未保存')
+  await page.getByLabel('笑脸重开').click()
+  await expect(page.locator('.ms-foot')).toContainText('本机最佳 1 秒')
+  await page.locator('#ms-0').click()
+  await page.locator('#ms-1').click()
+  await expect(page.getByText('踩到雷了')).toBeVisible()
+  await expect(page.locator('.ms-foot')).toContainText('本机最佳 1 秒')
+  expect(writes).toEqual([])
 })
