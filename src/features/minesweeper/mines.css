@@ -2,7 +2,7 @@ html:has(.ms-window[open]) { overflow:hidden }
 .ms-window {
   --pad:26px; --side-room:calc(100vw - 24px - 2 * var(--pad));
   --board-height:calc(100dvh - 400px);
-  --cell:clamp(28px,min((var(--side-room) - 16px) / var(--cols),var(--board-height) / var(--rows)),39px);
+  --cell:clamp(var(--min-cell,28px),min((var(--side-room) - 16px) / var(--cols),var(--board-height) / var(--rows)),39px);
   margin:auto; padding:var(--pad); border:0; border-radius:20px;
   width:min(calc(100vw - 24px),max(460px,calc(var(--cols) * var(--cell) + 84px)));
   max-width:none; max-height:calc(100dvh - 32px); overflow:auto; overscroll-behavior:contain;
@@ -117,3 +117,66 @@ html:has(.ms-window[open]) { overflow:hidden }
 }
 
 .ms-window .focus-alert { align-items:center; padding:5px 14px; bottom:12px }
+
+/* 中级和高级都是 16 行。先让出控件间距，再根据可用高度缩小方格。 */
+.ms-window[data-large=true] {
+  --min-cell:clamp(21px,calc(var(--board-height) / 16),28px);
+}
+.ms-window[data-large=true] .ms-scroll { scrollbar-width:thin }
+@media (max-height:850px), (max-width:500px) {
+  .ms-window[data-large=true] {
+    --pad:14px; --board-height:calc(100dvh - 316px);
+    & .ms-heading { margin-bottom:10px; height:42px }
+    & .ms-heading h2 { font-size:19px }
+    & .ms-heading p { font-size:12px }
+    & .ms-icon { width:40px; height:40px }
+    & .ms-levels { margin-bottom:10px }
+    & .ms-levels button { min-height:36px }
+    & .ms-meter { height:58px }
+    & .ms-meter button { width:40px; height:40px }
+    & .ms-meter button svg { width:31px; height:31px }
+    & .ms-hint { margin:5px auto; line-height:20px }
+    & .ms-primary { height:36px }
+  }
+}
+/* 矮窗口将难度移到标题栏中间，左右保留标题和关闭按钮。 */
+@media (min-width:501px) and (max-height:760px) {
+  .ms-window[data-large=true] {
+    --pad:12px; --board-height:calc(100dvh - 254px);
+    & .ms-heading { height:44px; margin-bottom:8px }
+    & .ms-heading p { display:none }
+    & .ms-levels {
+      position:absolute; top:var(--pad); inset-inline:118px; max-width:410px;
+      margin:auto; height:44px;
+    }
+    & .ms-levels button { font-size:14px }
+    & .ms-meter { height:54px }
+  }
+}
+@media (max-width:500px) and (max-height:700px) {
+  .ms-window[data-large=true] {
+    --pad:10px; --board-height:calc(100dvh - 288px);
+    & .ms-heading { height:38px; margin-bottom:6px }
+    & .ms-levels { margin-bottom:6px }
+    & .ms-meter { height:50px }
+    & .ms-hint { margin:3px auto }
+  }
+}
+
+/* 横屏高度不足时，控制区放在棋盘左侧，将整列高度留给 16 行。 */
+@media (min-width:620px) and (max-height:590px) {
+  .ms-window[data-large=true][open]:not(:has(.ms-panel)) {
+    --pad:8px; --board-height:calc(100dvh - 54px);
+    --cell:clamp(19px,min(var(--board-height) / 16,(100vw - 344px) / var(--cols)),32px);
+    display:grid; grid-template-columns:276px minmax(0,1fr); column-gap:12px;
+    grid-template-rows:repeat(5,1fr) auto;
+    align-items:center; max-height:calc(100dvh - 12px);
+    width:min(calc(100vw - 24px),calc(var(--cols) * var(--cell) + 320px));
+    & .ms-content { display:contents }
+    & .ms-heading, & .ms-levels, & .ms-meter, & .ms-hint, & .ms-foot, & .ms-warning {
+      grid-column:1; position:static; margin:0; width:100%;
+    }
+    & .ms-heading p { display:block }
+    & .ms-scroll { grid-column:2; grid-row:1/7; min-width:0; max-height:calc(100dvh - 28px) }
+  }
+}

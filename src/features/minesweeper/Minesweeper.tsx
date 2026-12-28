@@ -79,7 +79,7 @@ export default function Minesweeper({open,close,role,children}:{children:ReactNo
     restart(n=>n+1)
     panel(undefined)
   }
-  function request(next:Difficulty) {
+  function changeDifficulty(next:Difficulty) {
     if(occupied(game)) panel({next})
     else begin(next)
   }
@@ -87,13 +87,13 @@ export default function Minesweeper({open,close,role,children}:{children:ReactNo
     dialog.current?.close()
     close()
   }
-  return <dialog className="ms-window" aria-labelledby="ms-title" ref={dialog}
+  return <dialog className="ms-window" data-large={preset && difficulty!==BEGINNER} aria-labelledby="ms-title" ref={dialog}
     style={{'--cols':width,'--rows':height} as CSSProperties}
     onCancel={event=>{event.preventDefault();if(overlay) panel(undefined);else dismiss()}}
     onKeyDown={e=>{
       if(e.key==='F2' && !overlay && !e.repeat && !(e.target instanceof HTMLInputElement)) {
         e.preventDefault()
-        request(difficulty)
+        begin(difficulty)
       }
     }}>
     {/* 样式随分包一起重试，避免网络恢复后只加载脚本。 */}
@@ -117,7 +117,7 @@ export default function Minesweeper({open,close,role,children}:{children:ReactNo
         const data=new FormData(e.currentTarget)
         const next=custom(String(data.get('width')),String(data.get('height')),String(data.get('mines')))
         if(typeof next==='string') warn(next)
-        else request(next)
+        else changeDifficulty(next)
       }}>
         <h3>自定义棋盘</h3>
         <div className="ms-fields">
@@ -138,12 +138,12 @@ export default function Minesweeper({open,close,role,children}:{children:ReactNo
     <div inert={!!overlay} className="ms-content">
       <div className="ms-levels" role="group" aria-label="难度">
         {DIFFICULTIES.map((d,i)=><button key={d.name} aria-pressed={difficulty===d}
-          title={d.width+' × '+d.height+' · '+d.mines+' 雷'} onClick={()=>{if(d!==difficulty) request(d)}}>{labels[i]}</button>)}
+          title={d.width+' × '+d.height+' · '+d.mines+' 雷'} onClick={()=>{if(d!==difficulty) changeDifficulty(d)}}>{labels[i]}</button>)}
         <button aria-pressed={!preset} onClick={()=>{warn('');panel('custom')}}>自定义</button>
       </div>
       <div className="ms-meter">
         <div><FlagPixel/><Display value={mineCounter(game)} label="剩余雷数"/></div>
-        <button className="ms-raised" aria-label="笑脸重开" title="重新开始 (F2)" onClick={()=>request(difficulty)}>
+        <button className="ms-raised" aria-label="笑脸重开" title="重新开始 (F2)" onClick={()=>begin(difficulty)}>
           <Face status={status} pressed={pressed}/>
         </button>
         <div><Timer/><TimerDisplay game={game} active={active} read={clock.read}/></div>
@@ -157,7 +157,7 @@ export default function Minesweeper({open,close,role,children}:{children:ReactNo
       <div className="ms-foot">
         <div>{preset?<><Trophy/>本机最佳 {score.value?score.value+' 秒':'—'}</>:
           <><Timer/>本局用时 <TimerDisplay game={game} active={active} read={clock.read} text/></>}</div>
-        <button className="ms-primary" onClick={()=>request(difficulty)}><RotateCw size={18}/>重新开始</button>
+        <button className="ms-primary" onClick={()=>begin(difficulty)}><RotateCw size={18}/>重新开始</button>
       </div>
       {score.temporary && <p className="ms-warning">本机成绩未保存，仅本次可用。</p>}
     </div>

@@ -243,12 +243,14 @@ test('P17 键盘通关、成绩刷新和跨标签更新',async({page,context,bas
   await expect(page.getByRole('grid')).toBeFocused()
   await page.keyboard.press('f')
   await expect(page.getByLabel('剩余雷数 9',{exact:true})).toBeVisible()
-  await page.keyboard.press('F2')
+  await page.getByText('中级',{exact:true}).click()
+  await expect(page.getByText('确认换局')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.locator('#ms-0')).toHaveAccessibleName(/红旗/)
   await page.keyboard.press('f')
   await expect(page.locator('#ms-0')).toHaveAccessibleName(/问号/)
-  await page.keyboard.press('f')
+  await page.keyboard.press('F2')
+  await expect(page.locator('#ms-0')).toHaveAccessibleName(/未翻开/)
   // 仅测试环境控制随机源。首翻最末格，雷位为前十格。
   for(const key of ['ArrowRight','ArrowDown']) for(let i=0;i<8;i++) await page.keyboard.press(key)
   await page.keyboard.press('Enter')
@@ -389,7 +391,6 @@ test('P17 迟到的加载不重开，隐藏与关闭重叠时不续表',async({p
   await page.clock.fastForward(2000)
   await expect(page.getByLabel('用时秒数 3',{exact:true})).toBeVisible()
   await page.getByText('重新开始',{exact:true}).click()
-  await page.getByText('确认换局').click()
   await expect(page.getByLabel('用时秒数 0')).toBeVisible()
 })
 
@@ -410,4 +411,26 @@ test('P17 存储拒写时保留内存最佳成绩，游戏不提交网络写入'
   await expect(page.getByText('踩到雷了')).toBeVisible()
   await expect(page.locator('.ms-foot')).toContainText('本机最佳 1 秒')
   expect(writes).toEqual([])
+})
+test('P17 中高级适配窗口，笑脸直接按原难度重开',async({page})=>{
+  await page.getByRole('button',{name:'扫雷',exact:true}).click()
+  for(const [name,count] of [['中级',256],['高级',480]] as const) {
+    const level=page.getByRole('button',{name,exact:true})
+    await level.click()
+    await expect(page.getByRole('gridcell')).toHaveCount(count)
+    for(const [width,height] of [[1920,1080],[1366,768],[1280,720],[1024,600],[740,360],[375,812],[360,640]]) {
+      await page.setViewportSize({width,height})
+      const box=page.locator('.ms-scroll')
+      expect(await box.evaluate(e=>e.scrollHeight-e.clientHeight)).toBe(0)
+      expect(await page.locator('.ms-window').evaluate(e=>e.scrollHeight-e.clientHeight)).toBe(0)
+      if(width>=1024) expect(await box.evaluate(e=>e.scrollWidth-e.clientWidth)).toBe(0)
+      await expect(page.getByText('重新开始',{exact:true})).toBeInViewport({ratio:1})
+    }
+    await page.locator('#ms-0').click()
+    await page.locator('#ms-1').click({button:'right'})
+    await page.getByLabel('笑脸重开').click()
+    await expect(level).toHaveAttribute('aria-pressed','true')
+    await expect(page.getByLabel('用时秒数 0')).toBeVisible()
+    await expect(page.getByRole('gridcell',{name:/未翻开/})).toHaveCount(count)
+  }
 })
