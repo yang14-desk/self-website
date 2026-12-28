@@ -1,7 +1,29 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
-import {ChevronLeft,Cloud,CloudCheck,Copy,Ellipsis,Pin,Trash2} from 'lucide-react'
+import {ChevronLeft,Cloud,CloudCheck,Copy,Ellipsis,Pin,Trash2,Undo2,X} from 'lucide-react'
 import {joinNote,noteLength,noteTime,splitNote} from './noteModel'
 import type {NoteState} from './useNote'
+
+export const saveHint='立即保存 · Ctrl + Enter 或 ⌘ + Enter'
+
+export function UndoBar({note:n,home=false}:{note:NoteState,home?:boolean}) {
+  const {item,restore,dismiss}=n.undo
+  if(!item) return null
+  const failed=item.phase==='failed'
+  return <div className="undo-note" role={failed?'alert':'status'}>
+    {item.phase==='ready'?<>
+      <span>便签已删除，10 秒内可撤销<small>撤销将恢复为新便签</small></span>
+      <button onClick={restore}><Undo2/>撤销</button>
+    </>:item.phase==='saving'?<span>正在恢复为新便签…</span>:item.phase==='done'?<>
+      <span>已恢复为新便签</span>
+      <button onClick={()=>n.choose({kind:home?'all':'select',id:item.id})}>查看</button>
+    </>:<>
+      <span>恢复未确认，恢复稿已保留</span>
+      <button onClick={restore}>重试恢复</button>
+      <button onClick={()=>{if(confirm('放弃本页的恢复稿？')) dismiss()}}>放弃恢复</button>
+    </>}
+    {(item.phase==='ready'||item.phase==='done')&&<button className="undo-close" aria-label="关闭恢复提示" onClick={dismiss}><X/></button>}
+  </div>
+}
 
 export function NoteFeedback({note:n}:{note:NoteState}) {
   if(n.issue) return <div className="conflict" role="alert">
@@ -20,7 +42,7 @@ export function NoteFeedback({note:n}:{note:NoteState}) {
   </div>
   if(n.cleared&&!n.saving&&!n.locked&&!n.composing) return <div role="alert" className="note-warning">
     内容已清空<button onClick={n.discard}>恢复原文</button>
-    <button onClick={n.allowEmpty}>保存为空</button><button onClick={n.erase}>删除便签</button>
+    <button onClick={n.allowEmpty}>保存为空</button><button disabled={n.undo.pending} onClick={n.erase}>删除便签</button>
   </div>
   if(n.target) return <div className="note-warning">正在保存，完成后切换<button onClick={()=>n.choose()}>取消切换</button></div>
   return n.notice?<div role="status" className="note-notice">{n.notice}</div>:null
@@ -60,7 +82,7 @@ function Tools({note:n,back}:{note:NoteState,back:()=>void}) {
   const disabled=!n.base.version||n.issue||!!n.failed||n.locked||n.composing||n.pinPending||n.cleared
   return <div className="note-tools">
     <button className="note-back" onClick={back}><ChevronLeft/>返回便签</button>
-    <div className="note-state" aria-live="polite">
+    <div className="note-state" title={saveHint} aria-live="polite">
       {n.status==='已同步'?<CloudCheck/>:<Cloud/>}
       <span className="sync">{n.status||'输入后自动保存'}</span>
     </div>
@@ -70,7 +92,7 @@ function Tools({note:n,back}:{note:NoteState,back:()=>void}) {
     {n.base.version>0&&<div ref={popup} className="note-menu">
       <button ref={trigger} aria-label="更多" title="更多" aria-expanded={menu}
         onClick={()=>toggle(!menu)}><Ellipsis/></button>
-      {menu&&<button className="note-remove" disabled={disabled} onClick={()=>{toggle(false);n.erase()}}>
+      {menu&&<button className="note-remove" disabled={disabled||n.undo.pending} onClick={()=>{toggle(false);n.erase()}}>
         <Trash2/>删除便签</button>}
     </div>}
   </div>
@@ -116,7 +138,7 @@ function Paper({note:n,zone}:{note:NoteState,zone:string}) {
     update({...parts,title:value.slice(0,line),separator:'\n',body:rest+separator+parts.body})
   }
   return <div className="note-paper" onCompositionStart={()=>n.compose(true)} onCompositionEnd={()=>n.compose(false)}>
-    <textarea className="note-heading" aria-label="便签标题" placeholder="标题" rows={1} ref={head}
+    <textarea title={saveHint} aria-keyshortcuts="Control+Enter Meta+Enter" className="note-heading" aria-label="便签标题" placeholder="标题" rows={1} ref={head}
       readOnly={n.locked} value={title}
       onChange={e=>heading(e.target.value,e.target.selectionStart)}
       onKeyDown={e=>{
@@ -129,7 +151,7 @@ function Paper({note:n,zone}:{note:NoteState,zone:string}) {
         }
       }}/>
     {n.base.updated_at&&<time dateTime={n.base.updated_at}>{noteTime(zone,n.base.updated_at)}</time>}
-    <textarea aria-label="便签正文" ref={body} rows={3} placeholder="写下想法…" readOnly={n.locked}
+    <textarea title={saveHint} aria-keyshortcuts="Control+Enter Meta+Enter" aria-label="便签正文" ref={body} rows={3} placeholder="写下想法…" readOnly={n.locked}
       value={parts.body} onChange={e=>update({...parts,separator:separator||'\n',body:e.target.value})}
       onKeyDown={e=>{
         if(e.nativeEvent.isComposing||n.composing||n.locked||e.shiftKey||e.currentTarget.selectionEnd!==0) return
@@ -148,11 +170,12 @@ function Paper({note:n,zone}:{note:NoteState,zone:string}) {
   </div>
 }
 
-export function NoteEditor({note:n,zone,back,outside}:{note:NoteState,zone:string,back:()=>void,outside:boolean}) {
+export function NoteEditor({note:n,zone,back,outside,visible}:{note:NoteState,zone:string,visible:boolean,back:()=>void,outside:boolean}) {
   const count=noteLength(n.text)
   return <div className="note-editor">
     <Tools key={n.base.id} note={n} back={back}/>
     <div className="note-messages">
+      {visible&&<UndoBar note={n}/>}
       <NoteFeedback note={n}/>
       {outside&&<div className="note-notice">当前便签不在搜索结果中</div>}
     </div>

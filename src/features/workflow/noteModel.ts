@@ -27,6 +27,15 @@ export function noteTime(zone:string,instant:string) {
     hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(instant))
 }
 
+function byUpdate(a:Note,b:Note) {
+  return Date.parse(b.updated_at)-Date.parse(a.updated_at)||a.id.localeCompare(b.id)
+}
+
+export function recentNotes(rows:Note[],today:string,zone:string) {
+  const latest=rows.slice().sort(byUpdate).slice(0,3)
+  return indexNotes(latest,today,zone).sort((a,b)=>byUpdate(a.row,b.row))
+}
+
 export function indexNotes(rows:Note[],today:string,zone:string) {
   const day=new Intl.DateTimeFormat('sv-SE',{timeZone:zone})
   const time=new Intl.DateTimeFormat('zh-CN',{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
@@ -41,7 +50,7 @@ export function indexNotes(rows:Note[],today:string,zone:string) {
     const {title,body}=splitNote(row.fields.body)
     const summary=body.trimStart().split(/[\n\r]/,1)[0].trimEnd()
     return {row,timestamp,group,label,title:title.trim()||'未命名便签',summary}
-  }).sort((a,b)=>a.group-b.group || b.timestamp-a.timestamp || a.row.id.localeCompare(b.row.id))
+  }).sort((a,b)=>a.group-b.group || byUpdate(a.row,b.row))
 }
 export type Preview=ReturnType<typeof indexNotes>[number]
 export function filterNotes(items:Preview[],query:string) {

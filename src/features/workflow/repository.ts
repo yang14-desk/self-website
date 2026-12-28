@@ -105,6 +105,11 @@ export function repository(client:SupabaseClient, invalidate:()=>void):Repositor
       }
       let changes:Partial<Row['fields']>|null=remove?null:row.fields
       if(row.table==='notes') {
+        // 撤销是独立新增。仅提交正文和原置顶标记，重试由 insert 按同一新 ID 核实。
+        if(!row.version&&!remove&&row.fields.is_pinned!==undefined) {
+          const {body,is_pinned}=row.fields
+          return insert({...row,fields:{body,is_pinned}},signal)
+        }
         changes=remove?null:pinOnly?{is_pinned:!!row.fields.is_pinned}:{body:row.fields.body}
         const pending=pendingNotes.get(row.id)
         if(pending && pending.version===row.version) {

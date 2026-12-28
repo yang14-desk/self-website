@@ -55,6 +55,14 @@ export default function Workspace({repo,signal,modified,label,exit,account,zone,
   const [review,reviewing]=useState(false)
   const clock=useFocus(timerKey??scope,settings?.current,signal)
   const flow=useWorkflow(repo,zone??'UTC',signal)
+  // 待跳转目标只在这次登录内传递。离开被取消时也要消费，避免下次误选。
+  const requestedNote=useRef<string|undefined>(undefined)
+  const [noteEntry,setNoteEntry]=useState<string>()
+  function readNote(id?:string) {
+    if(signal.aborted) return
+    requestedNote.current=id
+    location.hash='#/notes'
+  }
   const filters=useRef<Session>({})
   const guard=useRef<LeaveGuard>(null)
   const pending=useRef(new Set<symbol>())
@@ -72,6 +80,8 @@ export default function Workspace({repo,signal,modified,label,exit,account,zone,
   useEffect(() => {
     function change() {
       const next=ownerRoute(location.hash)
+      const target=requestedNote.current
+      requestedNote.current=undefined
       if(next!==route&&guard.current?.(()=>{location.hash=next})) {
         history.replaceState(null,'',route)
         return
@@ -80,6 +90,7 @@ export default function Workspace({repo,signal,modified,label,exit,account,zone,
         history.replaceState(null,'',route)
         return
       }
+      if(next!==route) setNoteEntry(next==='#/notes'?target:undefined)
       go(next)
       toggle(false)
       window.scrollTo(0,0)
@@ -127,7 +138,7 @@ export default function Workspace({repo,signal,modified,label,exit,account,zone,
         {!zone?<p>{retryPreferences?<>无法读取偏好。<button className="link" onClick={retryPreferences}>重试</button></>:'正在读取工作时区…'}</p>:
           flow.status==='loading'?<p>正在读取私人记录…</p>:route==='#/notes'&&flow.status==='failed'&&!flow.loaded?null:<>
             {route!=='#/notes' && <Records flow={flow} route={route} filters={filters.current} guard={guard}/>}
-            {home?<QuickNote flow={flow}/>:route==='#/notes'&&<Notes flow={flow}/>}
+            {home?<QuickNote flow={flow} readNote={readNote}/>:route==='#/notes'&&<Notes flow={flow} entry={noteEntry} consumed={()=>setNoteEntry(undefined)}/>}
             {home && <Focus clock={clock} settings={settings} compact/>}
           </>}
       </div>}

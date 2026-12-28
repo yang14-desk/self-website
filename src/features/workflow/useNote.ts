@@ -1,13 +1,17 @@
 import {useContext,useEffect,useEffectEvent,useLayoutEffect,useRef,useState} from 'react'
+import {useNoteUndo} from './useNoteUndo'
 import {DirtyContext} from './Draft'
 import type {Workflow} from './useWorkflow'
 import {blank,splitNote,type Note} from './noteModel'
 
-type Destination={kind:'select',id:string}|{kind:'new'|'back'|'all'|'delete'}
+type Destination={kind:'select',id:string}|{kind:'all',id?:string}|{kind:'new'|'back'|'delete'}
 type Operation='body'|'pin'|'delete'
 
-export function useNote(flow:Workflow,rows:Note[],home:boolean) {
-  const [base,setBase]=useState<Note>(()=>!home&&rows[0]||blank())
+export function useNote(flow:Workflow,rows:Note[],home:boolean,entry?:string) {
+  const [base,setBase]=useState<Note>(()=>entry?rows.find(r=>r.id===entry)??blank():!home&&rows[0]||blank())
+  const undo=useNoteUndo(flow)
+  const removedHere=useRef(false)
+  const [immediate,flush]=useState(false)
   const [text,setText]=useState(base.fields.body)
   const [generation,reset]=useState(0)
   const [target,request]=useState<Destination>()
@@ -20,7 +24,7 @@ export function useNote(flow:Workflow,rows:Note[],home:boolean) {
   const [deleting,remove]=useState(false)
   const [allowEmpty,approve]=useState(false)
   const [composing,compose]=useState(false)
-  const [notice,notify]=useState('')
+  const [notice,notify]=useState(()=>entry&&!base.version?'目标便签已删除，请从列表重新选择':'')
   const busy=useRef(false)
   const previous=useRef(rows)
   const mark=useContext(DirtyContext)
@@ -41,6 +45,7 @@ export function useNote(flow:Workflow,rows:Note[],home:boolean) {
   },[dirty,mark])
 
   function open(row:Note) {
+    flush(false)
     retryWith(undefined)
     setBase(row)
     setText(row.fields.body)
@@ -77,7 +82,8 @@ export function useNote(flow:Workflow,rows:Note[],home:boolean) {
         // 由下方快照变化处理选邻项。
         remove(false)
         setText(base.fields.body)
-        notify('便签已删除')
+        removedHere.current=true
+        undo.remember(base.fields)
       } else if(result.row?.table==='notes') {
         setBase(result.row)
         if(op==='pin') setPin(undefined)
@@ -86,6 +92,7 @@ export function useNote(flow:Workflow,rows:Note[],home:boolean) {
     } catch {
       if(!flow.session.aborted) {
         request(undefined)
+        flush(false)
         setFailed(op)
         remove(false)
       }
@@ -99,13 +106,15 @@ export function useNote(flow:Workflow,rows:Note[],home:boolean) {
     if(saving||composing||failed||flow.session.aborted) return
     if(issue) {
       if(target) request(undefined)
+      if(immediate) flush(false)
       if(!conflicted) conflict(true)
       return
     }
     if(remote&&!dirty&&!retry) {
       if(!current) {
         open(neighbour())
-        notify(message=>message==='便签已删除'?message:'当前便签已在其他设备删除')
+        notify(removedHere.current?'':'当前便签已在其他设备删除')
+        removedHere.current=false
       } else open(current)
       return
     }
@@ -115,7 +124,7 @@ export function useNote(flow:Workflow,rows:Note[],home:boolean) {
       void submit('delete')
       return
     }
-    if(cleared) return
+    if(cleared) {if(immediate) flush(false);return}
     if(retry==='body'&&!base.version&&!text.trim()) {retryWith(undefined);return}
     if(retry) {
       retryWith(undefined)
@@ -123,12 +132,13 @@ export function useNote(flow:Workflow,rows:Note[],home:boolean) {
       return
     }
     if(changed) {
-      if(target||pin!==undefined||allowEmpty) void submit('body')
+      if(immediate||target||pin!==undefined||allowEmpty) void submit('body')
       else {
         const timer=setTimeout(()=>void submit('body'),1000)
         return ()=>clearTimeout(timer)
       }
-    } else if(pin!==undefined) void submit('pin')
+    } else if(immediate) flush(false)
+    else if(pin!==undefined) void submit('pin')
     else if(target) {
       // 目标按 ID 查当前快照，排序变化不影响选择。
       request(undefined)
@@ -141,12 +151,15 @@ export function useNote(flow:Workflow,rows:Note[],home:boolean) {
       if(target.kind==='new') open(base.version?blank():base)
       arrive(target)
     }
-  },[rows,base,text,target,pin,saving,failed,issue,conflicted,remote,composing,deleting,retry,allowEmpty])
+  },[rows,base,text,target,pin,saving,failed,issue,conflicted,remote,composing,deleting,retry,allowEmpty,immediate])
 
   function choose(to?:Destination) {
     if(composing||locked||failed||issue) return
     notify('')
     request(to)
+  }
+  function saveNow() {
+    if(!composing&&!locked&&!issue&&!cleared&&!failed) flush(true)
   }
   function edit(value:string) {
     notify('')
@@ -154,12 +167,13 @@ export function useNote(flow:Workflow,rows:Note[],home:boolean) {
     approve(false)
   }
   function erase() {
-    if(!base.version||issue||failed||composing||deleting) return
+    if(!base.version||issue||failed||composing||deleting||undo.pending) return
     if(saving||changed&&!cleared) {choose({kind:'delete'});return}
     const title=splitNote(text).title.trim()||splitNote(base.fields.body).title.trim()||'未命名便签'
     if(confirm('确认删除「'+title.slice(0,60)+'」'+(changed?'及当前修改':'')+'？')) {
       request(undefined)
       setPin(undefined)
+      undo.dismiss()
       remove(true)
     }
   }
@@ -189,7 +203,7 @@ export function useNote(flow:Workflow,rows:Note[],home:boolean) {
     open(current??neighbour())
     notify('')
   }
-  return {base,text,generation,edit,choose,target,arrived,arrive,compose,composing,status,notice,notify,
+  return {base,text,saveNow,undo,generation,edit,choose,target,arrived,arrive,compose,composing,status,notice,notify,
     saving,failed,issue,locked,current,cleared,dirty,again,resume,erase,discard,reapply,duplicate,
     allowEmpty:()=>{setText('');reset(n=>n+1);approve(true)},pin:()=>setPin(!base.fields.is_pinned),pinPending:pin!==undefined}
 }

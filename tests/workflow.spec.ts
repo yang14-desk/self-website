@@ -249,7 +249,11 @@ test('T06 自动保存、旧响应、断网重试、版本冲突及远端删除�
   await expect(a.locator('.notes .sync')).toContainText('保存失败')
   expect(server.control.noteWrites).toBe(2)
   await a.screenshot({path:'test-results/note-offline.png',fullPage:true})
-  for (const [action,expected] of [['全部便签','离开'],['退出','退出']]) {
+  // 便签入口在保存失败时留在原处，其他路由和退出仍走全站保护。
+  await click(a,'全部便签')
+  await expect(a).toHaveURL(baseURL+'#/')
+  await expect(body).toHaveValue('离线样例')
+  for (const [action,expected] of [['任务','离开'],['退出','退出']]) {
     const [message]=await Promise.all([
       a.waitForEvent('dialog').then(async d=>{await d.dismiss();return d.message()}),
       click(a,action),
@@ -897,7 +901,7 @@ test('P19 首页立即转便签、失败不换条、清空保存与邻项',async
   await click(page,'全部便签')
   const list=page.locator('.note-list button')
   await expect(list).toHaveCount(2)
-  await list.last().click()
+  await expect(page.getByLabel('便签标题')).toHaveValue('新记录')
   const title=page.getByLabel('便签标题')
   const writes='**/rest/v1/rpc/write_owned'
   await page.route(writes,r=>r.abort())
@@ -917,4 +921,155 @@ test('P19 首页立即转便签、失败不换条、清空保存与邻项',async
   await click(page,'删除便签')
   await expect(title).toHaveValue('置顶项')
   expect((await server.db.query('select body from notes')).rows).toEqual([{body:'置顶项'}])
+})
+
+test('P19 B 首页指定最近条目优先，保存最后一版，不泄漏目标或绕过任务提示',async({page,baseURL})=>{
+  await server.db.exec("insert into notes(body,is_pinned) values ('置顶甲',true),('目标乙',false)")
+  await server.login(page,baseURL!)
+  const input=page.locator('.quick-note').getByLabel('便签正文')
+  const recent=page.locator('.recent-notes')
+  const task=page.getByLabel('今日任务标题')
+  await task.fill('未保存任务')
+  await input.fill('首页新稿')
+  const dialog=page.waitForEvent('dialog').then(async d=>{await d.dismiss();return d.message()})
+  await recent.getByText('目标乙').click()
+  expect(await dialog).toContain('离开')
+  await expect(task).toHaveValue('未保存任务')
+  await expect(input).toHaveValue('首页新稿')
+  await task.fill('')
+  await page.getByRole('navigation').getByText('便签').click()
+  await expect(page.getByLabel('便签标题')).toHaveValue('置顶甲')
+  await click(page,'首页')
+  await expect(input).toBeVisible()
+  let release!:()=>void
+  server.control.holdNote=new Promise<void>(done=>{release=done})
+  try {
+    await input.fill('第一版')
+    await click(page,'全部便签')
+    await expect.poll(()=>server.control.noteWrites).toBe(2)
+    await input.fill('接续最后一版\n下一段')
+    await recent.getByText('目标乙').click()
+    await expect(page).toHaveURL(baseURL+'#/')
+  } finally {release()}
+  await expect(page.getByLabel('便签标题')).toHaveValue('目标乙')
+  expect(server.control.noteWrites).toBe(3)
+  const records=(await server.db.query<{id:string,body:string}>('select id,body from notes')).rows
+  expect(records.some(r=>r.body==='接续最后一版\n下一段')).toBe(true)
+  const exposed=await page.evaluate(()=>JSON.stringify([location.href,history.state,localStorage,sessionStorage]))
+  for(const r of records) expect(exposed).not.toContain(r.id)
+  expect(exposed).not.toMatch(/目标乙|接续最后一版/)
+  await click(page,'首页')
+  await click(page,'全部便签')
+  await expect(page.getByLabel('便签标题')).toHaveValue('置顶甲')
+})
+
+test('P19 B 确认后才允许撤销，恢复稿和邻项独立，断网和回执丢失复用同一新 ID',async({page,baseURL})=>{
+  const {db,control}=server
+  await db.exec("insert into notes(body,is_pinned) values (E'\\n  原便签\\n\\n正文',true),('邻项',false)")
+  const original=(await db.query<{id:string,body:string}>('select id,body from notes where is_pinned')).rows[0]
+  await server.login(page,baseURL!,'#/notes')
+  let release!:()=>void
+  control.holdNote=new Promise<void>(resolve=>{release=resolve})
+  try {
+    await page.getByLabel('更多',{exact:true}).click()
+    accept(page)
+    await click(page,'删除便签')
+    await expect.poll(()=>control.noteWrites).toBe(1)
+    await expect(page.locator('.undo-note')).toHaveCount(0)
+  } finally {release()}
+  const undo=page.locator('.undo-note')
+  await expect(undo).toContainText('10 秒内可撤销')
+  await expect(page.getByLabel('便签标题')).toHaveValue('邻项')
+  await page.getByLabel('便签正文').fill('独立输入')
+  const inserts:string[]=[]
+  await page.route('**/rest/v1/notes*',route=>{
+    const req=route.request()
+    if(req.method()==='POST') {
+      inserts.push(req.postDataJSON().id)
+      if(inserts.length===1) return route.abort()
+    }
+    return route.fallback()
+  })
+  await undo.getByText('撤销',{exact:true}).click()
+  await expect(undo).toContainText('恢复稿已保留')
+  await expect(page.locator('.note-state')).toHaveText('已同步')
+  await page.clock.install()
+  await page.clock.fastForward(11000)
+  control.dropNote=true
+  await undo.getByText('重试恢复').click()
+  await expect.poll(()=>inserts.length).toBe(2)
+  await expect(undo).toContainText('恢复稿已保留')
+  await undo.getByText('重试恢复').click()
+  await expect(undo).toContainText('已恢复为新便签')
+  expect(inserts[0]).not.toBe(original.id)
+  expect(inserts).toEqual([inserts[0],inserts[0]])
+  expect((await db.query('select id,body,version::int from notes where is_pinned')).rows)
+    .toEqual([{id:inserts[0],body:original.body,version:1}])
+  await expect(page.getByLabel('便签正文')).toHaveValue('独立输入')
+  await undo.getByText('查看').click()
+  await expect(page.getByLabel('便签标题')).toHaveValue('  原便签')
+  await expect(page.getByLabel('取消置顶')).toBeVisible()
+})
+
+test('P19 B 远端先删、旧版本删除和还原成功后刷新',async({page,baseURL})=>{
+  const {db}=server
+  await db.exec("insert into notes(body) values ('原记录')")
+  await server.login(page,baseURL!,'#/notes')
+  const erase=async()=>{
+    await page.getByLabel('更多',{exact:true}).click()
+    accept(page)
+    await click(page,'删除便签')
+  }
+  await db.exec("select write_owned('notes',id,1,jsonb_build_object('body','已更新')) from notes")
+  await erase()
+  await expect(page.locator('.conflict')).toContainText('已更新')
+  await expect(page.locator('.undo-note')).toHaveCount(0)
+  await click(page,'加载新版')
+  await db.exec("select write_owned('notes',id,2,null) from notes")
+  await erase()
+  await expect(page.locator('.conflict')).toContainText('远端已删除')
+  await expect(page.locator('.undo-note')).toHaveCount(0)
+  await click(page,'保留为新副本')
+  await expect(page.locator('.note-state')).toHaveText('已同步')
+  await erase()
+  await click(page,'撤销')
+  await expect(page.locator('.undo-note')).toContainText('已恢复为新便签')
+  await page.reload()
+  await expect(page.getByLabel('便签标题')).toHaveValue('已更新')
+  await expect(page.locator('.undo-note')).toHaveCount(0)
+  expect((await db.query('select body from notes')).rows).toEqual([{body:'已更新'}])
+})
+
+test('P19 B 首页保存出错留在原处，恢复失败的离开提示、主动放弃及退出清理',async({page,baseURL})=>{
+  await server.login(page,baseURL!)
+  const quick=page.locator('.quick-note textarea')
+  const failInsert=()=>page.route('**/rest/v1/notes*',r=>r.request().method()==='POST'?r.abort():r.fallback())
+  await failInsert()
+  await quick.fill('故障模拟草稿')
+  await click(page,'全部便签')
+  await expect(page.locator('.notes .sync')).toContainText('保存失败')
+  await expect(quick).toHaveValue('故障模拟草稿')
+  await expect(page).toHaveURL(baseURL+'#/')
+  await page.unroute('**/rest/v1/notes*')
+  await click(page,'重试')
+  await expect(page.locator('.recent-notes button')).toHaveCount(1)
+  await click(page,'全部便签')
+  await expect(page.getByLabel('便签标题')).toHaveValue('故障模拟草稿')
+  await page.getByLabel('更多',{exact:true}).click()
+  accept(page)
+  await click(page,'删除便签')
+  await failInsert()
+  await click(page,'撤销')
+  await expect(page.getByText('重试恢复')).toBeVisible()
+  const ask=page.waitForEvent('dialog').then(async d=>{await d.dismiss();return d.message()})
+  await click(page,'首页')
+  expect(await ask).toContain('离开')
+  await expect(page.getByText('重试恢复')).toBeVisible()
+  accept(page)
+  await click(page,'放弃恢复')
+  await expect(page.locator('.undo-note')).toHaveCount(0)
+  expect((await server.db.query('select id from notes')).rows).toHaveLength(0)
+  await click(page,'退出')
+  await expect(page.getByText('站主登录')).toBeVisible()
+  expect(await page.evaluate(()=>JSON.stringify([document.body.innerText,history.state,localStorage,sessionStorage]))).not.toContain('故障模拟草稿')
 })

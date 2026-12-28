@@ -1,33 +1,55 @@
-import {memo,useEffect,useEffectEvent,useLayoutEffect,useMemo,useRef,useState} from 'react'
+import {memo,useEffect,useEffectEvent,useLayoutEffect,useMemo,useRef,useState,type KeyboardEvent} from 'react'
 import {ChevronRight,Pin,Plus,Search,StickyNote,X} from 'lucide-react'
-import {filterNotes,groups,indexNotes,type Preview} from './noteModel'
-import {NoteEditor,NoteFeedback} from './NoteEditor'
-import {useNote} from './useNote'
+import {filterNotes,groups,indexNotes,recentNotes,type Preview} from './noteModel'
+import {NoteEditor,NoteFeedback,UndoBar,saveHint} from './NoteEditor'
+import {useNote,type NoteState} from './useNote'
 import type {Workflow} from './useWorkflow'
 
-export function QuickNote({flow}:{flow:Workflow}) {
+function saveShortcut(e:KeyboardEvent,n:NoteState) {
+  if(e.key!=='Enter'||(!e.ctrlKey&&!e.metaKey)||e.altKey||e.shiftKey||e.nativeEvent.isComposing||
+    n.composing||!(e.target instanceof HTMLTextAreaElement)) return
+  e.preventDefault()
+  n.saveNow()
+}
+
+export function QuickNote({flow,readNote}:{flow:Workflow,readNote:(id?:string)=>void}) {
   const n=useNote(flow,flow.data.notes,true)
   const input=useRef<HTMLTextAreaElement>(null)
+  const recent=useMemo(()=>recentNotes(flow.data.notes,flow.today,flow.zone),[flow.data.notes,flow.today,flow.zone])
   useEffect(()=>{
     if(!n.arrived) return
-    if(n.arrived.kind==='all') location.hash='#/notes'
+    if(n.arrived.kind==='all') readNote(n.arrived.id??(n.base.version?n.base.id:undefined))
     else input.current?.focus()
     n.arrive(undefined)
   },[n.arrived])
-  return <section className="panel notes">
+  return <section className="panel notes quick-note" onKeyDown={e=>saveShortcut(e,n)}>
     <div className="row"><h2><StickyNote/>快速便签</h2>
       <a className="more" href="#/notes" onClick={e=>{
-        if(!n.failed&&!n.issue&&n.dirty) {e.preventDefault();n.choose({kind:'all'})}
+        if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey) return
+        e.preventDefault()
+        n.choose({kind:'all'})
       }}>全部便签<ChevronRight/></a>
     </div>
     <textarea ref={input} rows={3} aria-label="便签正文" placeholder="记下想法，停笔后自动保存…"
+      title={saveHint} aria-keyshortcuts="Control+Enter Meta+Enter"
       value={n.text} readOnly={n.locked} onChange={e=>n.edit(e.target.value)}
       onCompositionStart={()=>n.compose(true)} onCompositionEnd={()=>n.compose(false)}/>
-    <div className="sync" aria-live="polite">{n.status}<NoteFeedback note={n}/></div>
+    <UndoBar note={n} home/>
     <div className="row actions">
-      {!!n.base.version&&<button className="danger" disabled={!!n.saving||n.issue||!!n.failed||n.cleared} onClick={n.erase}>删除便签</button>}
-      <button className="link" onClick={()=>n.choose({kind:'new'})}>新建便签</button>
+      <div className="sync" title={saveHint} aria-live="polite">{n.status}<NoteFeedback note={n}/></div>
+      {!n.status&&!n.notice&&!n.target&&<span className="quick-save-hint">Ctrl / ⌘ + Enter 保存</span>}
+      {!!n.base.version&&<button className="danger" disabled={!!n.saving||n.issue||!!n.failed||n.cleared||n.undo.pending} onClick={n.erase}>删除便签</button>}
+      <button className="link" onClick={()=>n.choose({kind:'new'})}><Plus/>新建便签</button>
     </div>
+    {!!recent.length&&<div className="recent-notes" role="group" aria-label="最近修改的便签">
+      <h3>最近修改</h3>
+      {recent.map(({row,title,label,summary})=>
+        <button key={row.id} onClick={()=>n.choose({kind:'all',id:row.id})} title={summary||title}>
+          {row.fields.is_pinned&&<Pin aria-label="已置顶" fill="currentColor"/>}
+          <span className="truncate">{title}</span>
+          <time dateTime={row.updated_at}>{label}</time><ChevronRight/>
+        </button>)}
+    </div>}
   </section>
 }
 
@@ -56,14 +78,15 @@ const List=memo(function List({items,term,selected}:{items:Preview[],term:string
   </div>)
 })
 
-export function Notes({flow}:{flow:Workflow}) {
+export function Notes({flow,entry,consumed}:{flow:Workflow,entry?:string,consumed:()=>void}) {
   const items=useMemo(()=>indexNotes(flow.data.notes,flow.today,flow.zone),[flow.data.notes,flow.today,flow.zone])
   const rows=useMemo(()=>items.map(i=>i.row),[items])
-  const n=useNote(flow,rows,false)
+  const n=useNote(flow,rows,false,entry)
+  useLayoutEffect(()=>{if(entry) consumed()},[])
   const [query,setQuery]=useState('')
   const term=query.trim()
   const matches=useMemo(()=>filterNotes(items,term),[items,term])
-  const [detail,show]=useState(!!history.state?.noteDetail)
+  const [detail,show]=useState(()=>entry?!!n.base.version:!!history.state?.noteDetail)
   const [compact,narrow]=useState(false)
   const root=useRef<HTMLElement>(null)
   const list=useRef<HTMLDivElement>(null)
@@ -167,18 +190,29 @@ export function Notes({flow}:{flow:Workflow}) {
   return <section ref={root} className="panel notes notebook" data-compact={compact} data-detail={detail}
     onKeyDown={e=>{
       if(e.nativeEvent.isComposing||n.composing) return
+      saveShortcut(e,n)
       if(e.key==='Escape'&&query) clear()
     }}>
-    <div className="note-browser">
+    <div className="note-browser" onKeyDown={e=>{
+      if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey&&!e.nativeEvent.isComposing&&
+          !n.composing&&e.target!==search.current) {
+        e.preventDefault()
+        search.current?.focus()
+      }
+    }}>
       <div className="note-top">
         <h2>便签</h2><span aria-live="polite">{term?matches.length+' / ':''}{items.length}</span>
         <button className="primary" ref={create} aria-label="新建便签" onClick={()=>choose()}><Plus/>新建</button>
       </div>
       <div className="note-search">
-        <Search/><input aria-label="搜索便签" ref={search} placeholder="搜索便签" autoComplete="off"
+        <Search/><input aria-label="搜索便签" aria-keyshortcuts="/" title="在便签列表中按 / 搜索" ref={search} placeholder="搜索便签" autoComplete="off"
           value={query} onChange={e=>filter(e.target.value)}/>
-        {query&&<button aria-label="清除搜索" onClick={clear}><X/></button>}
+        {query?<button aria-label="清除搜索" onClick={clear}><X/></button>:<kbd aria-hidden="true">/</kbd>}
       </div>
+      {compact&&!detail&&<>
+        <UndoBar note={n}/>
+        {n.notice&&<div role="status" className="note-notice">{n.notice}</div>}
+      </>}
       <div className="note-list" ref={list} onClick={e=>{
         const id=(e.target as Element).closest('button')?.dataset.id
         if(id) choose(id)
@@ -193,7 +227,7 @@ export function Notes({flow}:{flow:Workflow}) {
       {!matches.length&&<div className="note-empty">{term?<>没有匹配的便签<button className="link" onClick={clear}>清除搜索</button></>:
         <>还没有便签，直接写下第一条</>}</div>}
     </div>
-    <NoteEditor note={n} zone={flow.zone} back={()=>n.choose({kind:'back'})}
+    <NoteEditor note={n} visible={!compact||detail} zone={flow.zone} back={()=>n.choose({kind:'back'})}
       outside={!!term&&!!n.base.version&&!matches.some(i=>i.row.id===selected)}/>
   </section>
 }

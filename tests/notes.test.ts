@@ -1,6 +1,6 @@
 import {test,expect} from 'vitest'
 import {collect} from '../src/features/workflow/repository'
-import {blank,filterNotes,indexNotes,joinNote,noteLength,splitNote} from '../src/features/workflow/noteModel'
+import {blank,recentNotes,filterNotes,indexNotes,joinNote,noteLength,splitNote} from '../src/features/workflow/noteModel'
 
 test('旧稿无损拆合、空行缩进、组合表情和标点计数',()=>{
   for(const text of ['','\n',' \r\n  组会 \r\n\r\n  正文\n','\t\n\t','<b>标题</b>','\n\n    A\nB']) {
@@ -38,4 +38,11 @@ test('完整分页、正文深处字面搜索、同名和千条筛选',async()=>
   expect(filterNotes(items,'同名')).toHaveLength(1000)
   expect(filterNotes(items,'.*')).toHaveLength(0)
   await expect(collect(async id=>({data:id?[]:rows.slice(0,250),count:id?751:1000}))).rejects.toThrow()
+})
+
+test('B 首页按修改时间取三条，同名按 ID 区分，旧置顶不挤占名额',()=>{
+  const rows=[row('p','2025-12-01','置顶',true),row('b','2026-01-05'),row('a','2026-01-05'),row('c','2026-01-04')]
+  expect(recentNotes(rows,'2026-01-07','UTC').map(i=>i.row.id)).toEqual(['a','b','c'])
+  expect(rows[0].id).toBe('p')
+  expect(recentNotes([],'2026-01-07','UTC')).toEqual([])
 })
