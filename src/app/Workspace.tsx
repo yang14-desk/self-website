@@ -7,7 +7,8 @@ import { Focus, useFocus } from '../features/focus/Focus'
 import { Molarity } from '../features/molarity/Molarity'
 import type { DurationSettings } from '../features/focus/durations'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { BookOpen, BookMarked, ChevronRight, CircleUserRound, House, ListChecks, LogOut, Menu, StickyNote, Timer, X } from 'lucide-react'
+import { BookMarked, ChevronRight, CircleUserRound, House, ListChecks, LogOut, Menu, StickyNote, Timer, X } from 'lucide-react'
+import { Brand } from './Brand'
 import { type Repository } from '../features/workflow/repository'
 import { DirtyContext } from '../features/workflow/Draft'
 import { useWorkflow } from '../features/workflow/useWorkflow'
@@ -98,7 +99,7 @@ export default function Workspace({repo,signal,modified,label,exit,account,zone,
   }
   const home = route === '#/'
   const taskPage = Object.hasOwn(taskViews, route)
-  const brand = <a className="brand" href="#/" onClick={()=>toggle(false)}><span><BookOpen size={22}/></span>楊的工作台</a>
+  const brand = <Brand onClick={() => toggle(false)} />
   const privateView=home || taskPage || route==='#/deadlines' || route==='#/notes'
   return <DirtyContext.Provider value={mark}><div className="workspace">
     <header>{brand}<button ref={menu} aria-expanded={open} aria-label="打开侧栏" onClick={()=>toggle(true)}><Menu/></button></header>

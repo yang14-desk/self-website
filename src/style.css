@@ -20,7 +20,7 @@ aside {
   padding: 30px 14px 18px;
 }
 .brand { display: flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 700; margin-left: 10px }
-.brand span { display: grid; place-items: center; background: var(--blue); color: white; width: 34px; height: 34px; border-radius: 10px }
+.brand img { flex: none }
 nav { margin: 33px 0 auto }
 nav a,footer button {
   display: flex; width: 100%; align-items: center; color: #445064; gap: 11px;

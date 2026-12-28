@@ -30,6 +30,24 @@ test.beforeEach(async ({ page, context, baseURL }) => {
     Promise.all(items.map(item => (item as HTMLImageElement).decode())))
 })
 
+test('晴枝标志与标签页图标共用同一资源，窄屏可收起侧栏返回首页', async ({ page }) => {
+  const icon = await page.locator('link[rel="icon"]').evaluate((link: HTMLLinkElement) => link.href)
+  const brand = page.getByRole('link', { name: '楊的工作台', exact: true })
+  for (const width of [1366, 360]) {
+    await page.setViewportSize({ width, height: 768 })
+    const image = brand.locator('img')
+    await expect(image).toHaveJSProperty('src', icon)
+    await image.evaluate((img: HTMLImageElement) => img.decode())
+    await expect(image).toHaveCSS('width', '34px')
+    await expect(image).toHaveCSS('height', '34px')
+  }
+  await page.evaluate(() => { location.hash = '#/favorites' })
+  await page.getByRole('button', { name: '打开侧栏' }).click()
+  await page.locator('aside .brand').click()
+  await expect(page).toHaveURL(/#\/$/)
+  await expect(page.locator('aside')).toBeHidden()
+})
+
 test('常用区图标不超出预留空间', async ({page}) => {
   for (const width of [1366, 390]) {
     await page.setViewportSize({ width, height: 768 })

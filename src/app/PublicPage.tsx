@@ -1,8 +1,9 @@
 import { MineEntry } from '../features/minesweeper/MineEntry'
 import { useEffect, useRef, useState } from 'react'
-import { Atom, BookOpen, BookOpenText, Boxes, Database, Dna, FlaskConical, Folder, Layers3,
+import { Atom, BookOpenText, Boxes, Database, Dna, FlaskConical, Folder, Layers3,
   LayoutGrid, LogIn, Menu, Star, Wrench, X, type LucideIcon } from 'lucide-react'
 import { useCatalog } from './useCatalog'
+import { Brand } from './Brand'
 import { Search } from '../features/search/Search'
 import { Collection } from '../features/bookmarks/Collection'
 import { Molarity } from '../features/molarity/Molarity'
@@ -39,9 +40,7 @@ export function PublicPage({signIn, message}: {signIn?:()=>void, message?:string
     count: data.bookmarks.filter(b => b.categoryId === c.id).length,
   })) ?? []
   const active = links.some(l => l.href === route) || route === '#/favorites' ? route : '#/'
-  const brand = <a href="#/" className="brand" onClick={() => toggle(false)}>
-    <span><BookOpen size={22}/></span>楊的工作台
-  </a>
+  const brand = <Brand onClick={() => toggle(false)} />
   return <>
     <header>{brand}<button ref={menu} aria-expanded={mobile} aria-label="打开侧栏" onClick={() => toggle(true)}><Menu/></button></header>
     {mobile && <button aria-label="关闭导航" className="shade" onClick={() => toggle(false)}/>}
