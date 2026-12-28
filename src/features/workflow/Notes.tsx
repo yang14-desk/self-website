@@ -89,7 +89,12 @@ export function Notes({flow}:{flow:Workflow}) {
       const height=viewport?viewport.height+viewport.offsetTop:innerHeight
       el.style.setProperty('--available',Math.max(190,height-el.getBoundingClientRect().top-(innerWidth<=800?10:20))+'px')
     }
-    const observer=new ResizeObserver(size)
+    // 读取错误横幅会改变父容器高度，下一帧再调整工作区，避免在同一轮观察中递归布局。
+    let frame=0
+    const observer=new ResizeObserver(()=>{
+      cancelAnimationFrame(frame)
+      frame=requestAnimationFrame(size)
+    })
     observer.observe(el.parentElement!)
     size()
     window.visualViewport?.addEventListener('resize',size)
@@ -97,6 +102,7 @@ export function Notes({flow}:{flow:Workflow}) {
     window.addEventListener('popstate',onPop)
     return ()=>{
       observer.disconnect()
+      cancelAnimationFrame(frame)
       window.visualViewport?.removeEventListener('resize',size)
       window.removeEventListener('resize',size)
       window.removeEventListener('popstate',onPop)

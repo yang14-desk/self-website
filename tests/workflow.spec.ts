@@ -854,6 +854,8 @@ test('P19 双端正文和置顶交错写入，重新应用只变更正文，自�
 })
 
 test('P19 千条分页、旧快照、长文滚动与搜索恢复',async({page,baseURL})=>{
+  const errors:string[]=[]
+  page.on('pageerror',error=>errors.push(error.name))
   server.control.noteLimit=250
   await server.db.exec("insert into notes(body) select '记录'||i||chr(10)||case when i=822 then repeat('正文'||chr(10),150)||'[特殊]' else '摘要' end from generate_series(1,1000) i")
   await server.login(page,baseURL!,'#/notes')
@@ -885,6 +887,7 @@ test('P19 千条分页、旧快照、长文滚动与搜索恢复',async({page,ba
   server.control.failNotes=false
   await click(page,'重新读取')
   await expect(items).toHaveCount(1000)
+  expect(errors).toEqual([])
 })
 
 test('P19 首页立即转便签、失败不换条、清空保存与邻项',async({page,baseURL})=>{
