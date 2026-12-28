@@ -1,6 +1,8 @@
 import {memo,useEffect,useEffectEvent,useLayoutEffect,useMemo,useRef,useState,type KeyboardEvent} from 'react'
 import {ChevronRight,Pin,Plus,Search,StickyNote,X} from 'lucide-react'
-import {filterNotes,groups,indexNotes,recentNotes,type Preview} from './noteModel'
+import {Editor,type Selection} from './Editor'
+import {NoteLinks,projectName} from './NoteLinks'
+import {activeProject,noteTask,type Note,filterNotes,groups,indexNotes,recentNotes,type Preview} from './noteModel'
 import {NoteEditor,NoteFeedback,UndoBar,saveHint} from './NoteEditor'
 import {useNote,type NoteState} from './useNote'
 import type {Workflow} from './useWorkflow'
@@ -84,8 +86,15 @@ export function Notes({flow,entry,consumed}:{flow:Workflow,entry?:string,consume
   const n=useNote(flow,rows,false,entry)
   useLayoutEffect(()=>{if(entry) consumed()},[])
   const [query,setQuery]=useState('')
+  const [project,setProject]=useState('')
+  const [tag,setTag]=useState('')
+  const [classify,setClassify]=useState<Note>()
+  const [task,setTask]=useState<Selection>()
+  const projects=flow.data.projects
+  const tags=useMemo(()=>[...new Set(rows.flatMap(r=>r.fields.tags??[]))].sort((a,b)=>a.localeCompare(b,'zh')),[rows])
   const term=query.trim()
-  const matches=useMemo(()=>filterNotes(items,term),[items,term])
+  const filtering=!!(term||project||tag)
+  const matches=useMemo(()=>filterNotes(items,term,project,tag),[items,term,project,tag])
   const [detail,show]=useState(()=>entry?!!n.base.version:!!history.state?.noteDetail)
   const [compact,narrow]=useState(false)
   const root=useRef<HTMLElement>(null)
@@ -145,6 +154,8 @@ export function Notes({flow,entry,consumed}:{flow:Workflow,entry?:string,consume
     } else {
       if(kind==='new') {
         setQuery('')
+        setProject('')
+        setTag('')
         position.current=0
         focus.current='new'
       }
@@ -168,30 +179,33 @@ export function Notes({flow,entry,consumed}:{flow:Workflow,entry?:string,consume
     if(!list.current) return
     list.current.scrollTop=restore.current?original.current:0
     restore.current=false
-  },[term])
+  },[term,project,tag])
   useLayoutEffect(()=>{
     if(!compact&&n.base.version) active()?.scrollIntoView({block:'nearest'})
   },[selected,n.base.version])
   useEffect(()=>{
-    if(n.notice!=='已复制') return
+    if(!['已复制','任务已创建，原便签已保留'].includes(n.notice)) return
     const timer=setTimeout(()=>n.notify(''),2000)
     return ()=>clearTimeout(timer)
   },[n.notice])
-  function filter(value:string) {
-    if(!term&&value.trim()) original.current=list.current!.scrollTop
-    restore.current=!!term&&!value.trim()
+  function filter(value:string,nextProject=project,nextTag=tag) {
+    const next=!!(value.trim()||nextProject||nextTag)
+    if(!filtering&&next) original.current=list.current!.scrollTop
+    restore.current=filtering&&!next
     setQuery(value)
+    setProject(nextProject)
+    setTag(nextTag)
   }
-  function clear() {filter('');search.current?.focus()}
+  function clear() {filter('','','');search.current?.focus()}
   function choose(id?:string) {
     position.current=list.current!.scrollTop
     n.choose(id?{kind:'select',id}:{kind:'new'})
   }
-  return <section ref={root} className="panel notes notebook" data-compact={compact} data-detail={detail}
+  return <><section ref={root} className="panel notes notebook" data-compact={compact} data-detail={detail}
     onKeyDown={e=>{
-      if(e.nativeEvent.isComposing||n.composing) return
+      if(e.nativeEvent.isComposing||n.composing||e.target instanceof HTMLSelectElement) return
       saveShortcut(e,n)
-      if(e.key==='Escape'&&query) clear()
+      if(e.key==='Escape'&&(query||filtering)) clear()
     }}>
     <div className="note-browser" onKeyDown={e=>{
       if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey&&!e.nativeEvent.isComposing&&
@@ -201,13 +215,25 @@ export function Notes({flow,entry,consumed}:{flow:Workflow,entry?:string,consume
       }
     }}>
       <div className="note-top">
-        <h2>便签</h2><span aria-live="polite">{term?matches.length+' / ':''}{items.length}</span>
+        <h2>便签</h2><span aria-live="polite">{filtering?matches.length+' / ':''}{items.length}</span>
         <button className="primary" ref={create} aria-label="新建便签" onClick={()=>choose()}><Plus/>新建</button>
       </div>
       <div className="note-search">
         <Search/><input aria-label="搜索便签" aria-keyshortcuts="/" title="在便签列表中按 / 搜索" ref={search} placeholder="搜索便签" autoComplete="off"
           value={query} onChange={e=>filter(e.target.value)}/>
-        {query?<button aria-label="清除搜索" onClick={clear}><X/></button>:<kbd aria-hidden="true">/</kbd>}
+        {query?<button aria-label="清除搜索" onClick={()=>{filter('');search.current?.focus()}}><X/></button>:<kbd aria-hidden="true">/</kbd>}
+      </div>
+      <div className="note-filters">
+        <select aria-label="按课题筛选" value={project} onChange={e=>filter(query,e.target.value)}>
+          <option value="">全部课题</option><option value="none">未关联</option>
+          {projects.map(p=><option key={p.id} value={p.id}>{projectName(p)}</option>)}
+        </select>
+        <select aria-label="按标签筛选" value={tag} onChange={e=>filter(query,project,e.target.value)}>
+          <option value="">全部标签</option>
+          {tag&&!tags.includes(tag)&&<option value={tag}>{tag}</option>}
+          {tags.map(t=><option key={t} value={t}>{t}</option>)}
+        </select>
+        {(project||tag)&&<button aria-label="清除筛选" title="清除筛选" onClick={clear}><X/></button>}
       </div>
       {compact&&!detail&&<>
         <UndoBar note={n}/>
@@ -224,10 +250,20 @@ export function Notes({flow,entry,consumed}:{flow:Workflow,entry?:string,consume
       }}>
         <List items={matches} term={term} selected={selected}/>
       </div>
-      {!matches.length&&<div className="note-empty">{term?<>没有匹配的便签<button className="link" onClick={clear}>清除搜索</button></>:
+      {!matches.length&&<div className="note-empty">{filtering?<>没有匹配的便签<button className="link" onClick={clear}>{project||tag?'重置全部':'清除搜索'}</button></>:
         <>还没有便签，直接写下第一条</>}</div>}
     </div>
     <NoteEditor note={n} visible={!compact||detail} zone={flow.zone} back={()=>n.choose({kind:'back'})}
-      outside={!!term&&!!n.base.version&&!matches.some(i=>i.row.id===selected)}/>
+      projects={projects} classify={()=>setClassify(n.base)}
+      convert={source=>setTask({row:noteTask(source,flow.today,activeProject(n.base.fields.project_id,projects))})}
+      outside={filtering&&!!n.base.version&&!matches.some(i=>i.row.id===selected)}/>
   </section>
+    {classify&&<NoteLinks note={classify} projects={projects} options={tags}
+      stale={classify.id!==n.base.id||classify.version!==n.base.version||n.issue||!!n.failed}
+      close={changes=>{setClassify(undefined);if(changes) n.setPatch(changes)}}/>}
+    {task&&<Editor flow={flow} selection={task} close={saved=>{
+      setTask(undefined)
+      if(saved) n.notify('任务已创建，原便签已保留')
+    }}/>}
+  </>
 }

@@ -2,10 +2,11 @@ import {useContext,useEffect,useEffectEvent,useLayoutEffect,useRef,useState} fro
 import {useNoteUndo} from './useNoteUndo'
 import {DirtyContext} from './Draft'
 import type {Workflow} from './useWorkflow'
-import {blank,splitNote,type Note} from './noteModel'
+import type {NotePatch} from './repository'
+import {activeProject,blank,splitNote,type Note} from './noteModel'
 
 type Destination={kind:'select',id:string}|{kind:'all',id?:string}|{kind:'new'|'back'|'delete'}
-type Operation='body'|'pin'|'delete'
+type Operation='body'|'links'|'delete'
 
 export function useNote(flow:Workflow,rows:Note[],home:boolean,entry?:string) {
   const [base,setBase]=useState<Note>(()=>entry?rows.find(r=>r.id===entry)??blank():!home&&rows[0]||blank())
@@ -16,7 +17,7 @@ export function useNote(flow:Workflow,rows:Note[],home:boolean,entry?:string) {
   const [generation,reset]=useState(0)
   const [target,request]=useState<Destination>()
   const [arrived,arrive]=useState<Destination>()
-  const [pin,setPin]=useState<boolean>()
+  const [patch,setPatch]=useState<NotePatch>()
   const [retry,retryWith]=useState<Operation>()
   const [saving,setSaving]=useState<Operation>()
   const [failed,setFailed]=useState<Operation>()
@@ -29,8 +30,8 @@ export function useNote(flow:Workflow,rows:Note[],home:boolean,entry?:string) {
   const previous=useRef(rows)
   const mark=useContext(DirtyContext)
   const current=rows.find(n=>n.id===base.id)
-  const changed=base.version?text!==base.fields.body:!!text.trim()
-  const dirty=!!(changed||saving||failed||conflicted||pin!==undefined||deleting||composing)
+  const changed=base.version?text!==base.fields.body:!!text.trim()||base.fields.is_pinned!==undefined
+  const dirty=!!(changed||saving||failed||conflicted||patch||deleting||composing)
   const cleared=!!base.version&&changed&&!text.trim()&&!allowEmpty
   const remote=base.version>0&&current?.version!==base.version
   const issue=conflicted||(!retry&&!saving&&!failed&&remote&&dirty)
@@ -50,7 +51,7 @@ export function useNote(flow:Workflow,rows:Note[],home:boolean,entry?:string) {
     setBase(row)
     setText(row.fields.body)
     reset(n=>n+1)
-    setPin(undefined)
+    setPatch(undefined)
     setFailed(undefined)
     conflict(false)
     remove(false)
@@ -68,11 +69,11 @@ export function useNote(flow:Workflow,rows:Note[],home:boolean,entry?:string) {
   // 不在异步回调里执行跳转。每次确认以后，重新依据最新输入和最后一次选择决定下一步。
   const submit=useEffectEvent(async(op:Operation)=>{
     if(busy.current || flow.session.aborted || composing || issue || failed) return
-    const row={...base,fields:{...base.fields,body:text,...(op==='pin'?{is_pinned:pin}:{})}}
+    const row={...base,fields:{...base.fields,body:text}}
     busy.current=true
     setSaving(op)
     try {
-      const result=await flow.save(row,op==='delete',undefined,op==='pin')
+      const result=await flow.save(row,op==='delete',undefined,op==='links'?patch:undefined)
       if(flow.session.aborted) return
       if(result.status==='conflict'||result.status==='missing') {
         request(undefined)
@@ -86,7 +87,7 @@ export function useNote(flow:Workflow,rows:Note[],home:boolean,entry?:string) {
         undo.remember(base.fields)
       } else if(result.row?.table==='notes') {
         setBase(result.row)
-        if(op==='pin') setPin(undefined)
+        if(op==='links') setPatch(undefined)
         approve(false)
       }
     } catch {
@@ -125,20 +126,20 @@ export function useNote(flow:Workflow,rows:Note[],home:boolean,entry?:string) {
       return
     }
     if(cleared) {if(immediate) flush(false);return}
-    if(retry==='body'&&!base.version&&!text.trim()) {retryWith(undefined);return}
+    if(retry==='body'&&!base.version&&!changed) {retryWith(undefined);return}
     if(retry) {
       retryWith(undefined)
       void submit(retry)
       return
     }
     if(changed) {
-      if(immediate||target||pin!==undefined||allowEmpty) void submit('body')
+      if(immediate||target||patch||allowEmpty) void submit('body')
       else {
         const timer=setTimeout(()=>void submit('body'),1000)
         return ()=>clearTimeout(timer)
       }
     } else if(immediate) flush(false)
-    else if(pin!==undefined) void submit('pin')
+    else if(patch) void submit('links')
     else if(target) {
       // 目标按 ID 查当前快照，排序变化不影响选择。
       request(undefined)
@@ -151,7 +152,7 @@ export function useNote(flow:Workflow,rows:Note[],home:boolean,entry?:string) {
       if(target.kind==='new') open(base.version?blank():base)
       arrive(target)
     }
-  },[rows,base,text,target,pin,saving,failed,issue,conflicted,remote,composing,deleting,retry,allowEmpty,immediate])
+  },[rows,base,text,target,patch,saving,failed,issue,conflicted,remote,composing,deleting,retry,allowEmpty,immediate])
 
   function choose(to?:Destination) {
     if(composing||locked||failed||issue) return
@@ -168,11 +169,11 @@ export function useNote(flow:Workflow,rows:Note[],home:boolean,entry?:string) {
   }
   function erase() {
     if(!base.version||issue||failed||composing||deleting||undo.pending) return
-    if(saving||changed&&!cleared) {choose({kind:'delete'});return}
+    if(saving||patch||changed&&!cleared) {choose({kind:'delete'});return}
     const title=splitNote(text).title.trim()||splitNote(base.fields.body).title.trim()||'未命名便签'
     if(confirm('确认删除「'+title.slice(0,60)+'」'+(changed?'及当前修改':'')+'？')) {
       request(undefined)
-      setPin(undefined)
+      setPatch(undefined)
       undo.dismiss()
       remove(true)
     }
@@ -184,7 +185,7 @@ export function useNote(flow:Workflow,rows:Note[],home:boolean,entry?:string) {
   }
   function resume() {
     setFailed(undefined)
-    setPin(undefined)
+    setPatch(undefined)
     request(undefined)
   }
   function reapply() {
@@ -192,19 +193,21 @@ export function useNote(flow:Workflow,rows:Note[],home:boolean,entry?:string) {
     if(text===base.fields.body) {setText(current.fields.body);reset(n=>n+1)}
     setBase(current)
     conflict(false)
-    if(pin===!!current.fields.is_pinned) setPin(undefined)
+    if(patch?.is_pinned===!!current.fields.is_pinned) setPatch(undefined)
   }
   function duplicate() {
-    const copy=blank()
-    open(copy)
+    const fields={...base.fields,...patch}
+    const project_id=activeProject(fields.project_id,flow.data.projects)
+    open({...blank(),fields:{body:'',is_pinned:!!fields.is_pinned,tags:fields.tags??[],project_id}})
     setText(text)
+    if(fields.project_id&&!project_id) notify('副本不关联已归档或不可用的课题')
   }
   function discard() {
     open(current??neighbour())
     notify('')
   }
-  return {base,text,saveNow,undo,generation,edit,choose,target,arrived,arrive,compose,composing,status,notice,notify,
+  return {base,text,patch,setPatch,saveNow,undo,generation,edit,choose,target,arrived,arrive,compose,composing,status,notice,notify,
     saving,failed,issue,locked,current,cleared,dirty,again,resume,erase,discard,reapply,duplicate,
-    allowEmpty:()=>{setText('');reset(n=>n+1);approve(true)},pin:()=>setPin(!base.fields.is_pinned),pinPending:pin!==undefined}
+    allowEmpty:()=>{setText('');reset(n=>n+1);approve(true)},pin:()=>setPatch({is_pinned:!base.fields.is_pinned})}
 }
 export type NoteState=ReturnType<typeof useNote>

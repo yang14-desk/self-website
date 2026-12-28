@@ -34,21 +34,21 @@
 .note-list small { grid-column:1/-1 }
 .note-list span,.note-list small { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
 .note-list mark { background:#ffe49a; color:#28354a; border-radius:2px }
-.note-list button:hover,.note-tools button:hover,.note-search button:hover { background:#f4f7fc }
+.note-list button:hover,.note-editor .note-tools button:hover,.note-search button:hover { background:#f4f7fc }
 .note-list button[aria-pressed=true] { background:#eaf1fd; color:#2056ae }
 .note-list button[aria-pressed=true]::after { display:none }
 .note-list button[aria-pressed=true] small { color:#475b77 }
 .note-empty { display:grid; justify-items:center; gap:8px; padding:50px 16px; color:var(--muted); text-align:center }
 .note-editor { flex:1 }
-.note-tools { display:flex; align-items:center; min-height:56px; padding:0 16px 0 24px; border-bottom:1px solid var(--line); color:#5e6f88 }
-.note-state,.note-tools button { display:flex; align-items:center; gap:8px }
-.note-tools button { width:44px; height:44px }
-.note-tools button[aria-pressed=true] { color:var(--ink) }
-.note-tools button[aria-pressed=true] svg { transform:rotate(38deg) }
+.note-editor .note-tools { display:flex; align-items:center; min-height:56px; padding:0 16px 0 24px; border-bottom:1px solid var(--line); color:#5e6f88 }
+.note-state,.note-editor .note-tools button { display:flex; align-items:center; gap:8px }
+.note-editor .note-tools button { width:44px; height:44px }
+.note-editor .note-tools button[aria-pressed=true] { color:var(--ink) }
+.note-editor .note-tools button[aria-pressed=true] svg { transform:rotate(38deg) }
 .note-state { margin-right:auto; font-size:15px }
 .notebook .note-state .sync { margin:0; color:inherit; font-size:inherit }
 .note-state svg { width:23px; height:23px }
-.note-tools .note-back { display:none; width:auto; color:var(--ink); gap:2px; padding-right:8px }
+.note-editor .note-tools .note-back { display:none; width:auto; color:var(--ink); gap:2px; padding-right:8px }
 .note-menu { position:relative }
 .note-menu .note-remove { position:absolute; z-index:1; top:100%; right:0; width:132px; border:1px solid var(--line); color:#ab3c31; background:white; box-shadow:0 5px 20px #19385e1a }
 .note-scroll { flex:1; scroll-padding-block:24px }
@@ -74,7 +74,7 @@
 .notebook[data-compact=true][data-detail=false] .note-editor { display:none }
 .notebook[data-compact=true] .note-back { display:flex }
 .notebook[data-compact=true] .note-top button,.notebook[data-compact=true] .note-search { height:44px }
-.notebook[data-compact=true] .note-tools { padding:0 5px; min-height:52px }
+.notebook[data-compact=true] .note-editor .note-tools { padding:0 5px; min-height:52px }
 .notebook[data-compact=true] .note-state { margin:0 auto; font-size:12px }
 .notebook[data-compact=true] .note-state svg { display:none }
 .notebook[data-compact=true] .note-paper { padding:19px 18px }
@@ -88,7 +88,7 @@
   .workspace main.notes-page { padding:12px 10px 0 }
 }
 @media(max-width:380px) {
-  .note-tools .note-back { font-size:13px; padding-right:0 }
+  .note-editor .note-tools .note-back { font-size:13px; padding-right:0 }
   .note-state { max-width:65px; text-align:center }
 }
 
@@ -125,3 +125,37 @@
   .notes .undo-note { padding:6px 10px; gap:3px; font-size:13px }
   .notes .undo-note .undo-close { justify-content:center; width:38px }
 }
+
+/* 课题与标签只影响列表，不改变编辑区的选择。 */
+.note-filters { display:flex; align-items:center; gap:7px; margin:0 17px 2px; color:#546780; flex:none }
+.note-filters select { min-width:0; flex:1; font-size:14px; padding:6px; border:1px solid #dce4ef; border-radius:8px; background:white; color:inherit; text-overflow:ellipsis }
+.note-filters select:has(option:checked:not([value=""])) { color:var(--ink); border-color:#a8c5ec; background:var(--soft) }
+.note-filters button { height:34px; width:30px; color:var(--ink) }
+.note-organize { display:flex; gap:8px; align-items:center; justify-content:space-between; padding:8px 21px 0 19px; font-size:14px }
+.note-organize button { height:36px; padding:0 8px }
+.note-organize svg { width:17px; height:17px }
+.note-organize .note-summary { min-width:0; color:#586c8a; justify-content:flex-start }
+.note-summary span { white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
+.note-summary svg:nth-of-type(2) { margin-left:6px }
+.note-summary:hover { background:#f4f7fc }
+.note-organize .note-convert { flex:none; color:var(--ink); background:var(--soft); padding:0 12px; font-weight:600 }
+.note-convert:hover { background:#dceaff }
+.note-links .edit-fields label { margin:14px 0 9px }
+.note-links small { color:var(--muted) }
+.note-chips { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 15px; max-height:24vh; overflow:auto }
+.note-chips button { display:inline-flex; align-items:center; gap:5px; color:var(--blue); background:#eaf2ff; padding:7px 10px; border-radius:8px; font-size:14px; overflow-wrap:anywhere }
+.note-chips svg { flex:none }
+.note-chips.suggestions button { background:#f2f5fa; color:#546780 }
+.note-chips button:hover { background:#dceaff }
+.notebook[data-compact=true] .note-organize { padding:2px 8px 0; gap:3px; font-size:13px }
+.notebook[data-compact=true] .note-organize button,.notebook[data-compact=true] .note-filters select { height:44px }
+.notebook[data-compact=true] .note-convert { padding:0 8px }
+.notebook[data-compact=true] .note-summary { gap:4px }
+@media(max-height:480px) {
+  .note-browser { padding-top:6px }
+  .note-top { margin-bottom:4px }
+  .note-search { margin-bottom:5px }
+  .notebook[data-compact=true] .note-organize button { height:34px }
+}
+.workspace .note-links form button { width:auto; height:auto; min-height:35px }
+.workspace .note-links .actions button:not(.primary) { background:transparent; color:#415474 }

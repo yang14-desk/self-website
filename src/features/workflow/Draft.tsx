@@ -36,7 +36,7 @@ export function useDraft<T extends Row>(flow:Workflow,initial:()=>T,onSaved?:(ro
     setDraft(latest.current)
     pending.current=undefined
     deleting.current=false
-    if (!busy.current && phase!=='conflict' && (phase!=='failed'||draft.table==='tasks'&&draft.fields.series_id)) setPhase('dirty')
+    if (!busy.current && phase!=='conflict' && (phase!=='failed'||draft.table==='tasks'&&(draft.fields.series_id||!draft.version))) setPhase('dirty')
   }
   async function save(remove=false,override?:T,action?:Action,finish=false) {
     if (busy.current || issue) return

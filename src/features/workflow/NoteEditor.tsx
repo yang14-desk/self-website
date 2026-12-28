@@ -1,5 +1,7 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
-import {ChevronLeft,Cloud,CloudCheck,Copy,Ellipsis,Pin,Trash2,Undo2,X} from 'lucide-react'
+import {LinkSummary,projectName} from './NoteLinks'
+import type {Row} from './model'
+import {ListPlus,ChevronLeft,Cloud,CloudCheck,Copy,Ellipsis,Pin,Trash2,Undo2,X} from 'lucide-react'
 import {joinNote,noteLength,noteTime,splitNote} from './noteModel'
 import type {NoteState} from './useNote'
 
@@ -14,7 +16,7 @@ export function UndoBar({note:n,home=false}:{note:NoteState,home?:boolean}) {
       <span>便签已删除，10 秒内可撤销<small>撤销将恢复为新便签</small></span>
       <button onClick={restore}><Undo2/>撤销</button>
     </>:item.phase==='saving'?<span>正在恢复为新便签…</span>:item.phase==='done'?<>
-      <span>已恢复为新便签</span>
+      <span>已恢复为新便签{item.detached&&<small>已归档或不可用的课题未关联</small>}</span>
       <button onClick={()=>n.choose({kind:home?'all':'select',id:item.id})}>查看</button>
     </>:<>
       <span>恢复未确认，恢复稿已保留</span>
@@ -25,9 +27,11 @@ export function UndoBar({note:n,home=false}:{note:NoteState,home?:boolean}) {
   </div>
 }
 
-export function NoteFeedback({note:n}:{note:NoteState}) {
+export function NoteFeedback({note:n,projects=[]}:{note:NoteState,projects?:Row<'projects'>[]}) {
+  const project=projects.find(p=>p.id===n.current?.fields.project_id)
   if(n.issue) return <div className="conflict" role="alert">
     {n.current?<>远端有新版本{n.current.fields.is_pinned?'（置顶）':''}，本页输入已保留。
+      {projects.length>0&&<div>远端课题与标签　{project?projectName(project):'未关联'} · {n.current.fields.tags?.join('、')||'无标签'}</div>}
       <pre>{n.current.fields.body}</pre>
       <button onClick={n.discard}>加载新版</button>
       <button onClick={n.reapply}>重新应用本页修改</button>
@@ -35,7 +39,7 @@ export function NoteFeedback({note:n}:{note:NoteState}) {
     <button onClick={n.duplicate}>保留为新副本</button>
   </div>
   if(n.failed) return <div role="alert" className="note-warning">
-    {n.failed==='delete'?'删除未确认':n.failed==='pin'?'置顶操作未确认':'保存失败'}，本页输入已保留。
+    {n.failed==='delete'?'删除未确认':n.failed==='links'?(n.patch?.is_pinned!==undefined?'置顶操作未确认':'分类保存未确认'):'保存失败'}，本页输入已保留。
     <button onClick={n.again}>重试</button>
     <button onClick={n.resume}>继续编辑</button>
     <button onClick={()=>{if(confirm('放弃本页尚未确认的修改？')) n.discard()}}>放弃修改</button>
@@ -79,7 +83,7 @@ function Tools({note:n,back}:{note:NoteState,back:()=>void}) {
   }
   const pinned=!!n.base.fields.is_pinned
   const name=pinned?'取消置顶':'置顶'
-  const disabled=!n.base.version||n.issue||!!n.failed||n.locked||n.composing||n.pinPending||n.cleared
+  const disabled=!n.base.version||n.issue||!!n.failed||n.locked||n.composing||!!n.patch||n.cleared
   return <div className="note-tools">
     <button className="note-back" onClick={back}><ChevronLeft/>返回便签</button>
     <div className="note-state" title={saveHint} aria-live="polite">
@@ -170,16 +174,45 @@ function Paper({note:n,zone}:{note:NoteState,zone:string}) {
   </div>
 }
 
-export function NoteEditor({note:n,zone,back,outside,visible}:{note:NoteState,zone:string,visible:boolean,back:()=>void,outside:boolean}) {
+export function NoteEditor({note:n,zone,back,outside,visible,projects,classify,convert}:{
+  note:NoteState,zone:string,visible:boolean,back:()=>void,outside:boolean,
+  projects:Row<'projects'>[],classify:()=>void,convert:(source:string)=>void
+}) {
+  const [selection,select]=useState({generation:0,value:''})
+  const paper=useRef<HTMLDivElement>(null)
+  useLayoutEffect(()=>{
+    const el=paper.current!
+    const selected=(e:Event)=>{if(e.target===document.activeElement) capture(e.target)}
+    el.addEventListener('select',selected)
+    return ()=>el.removeEventListener('select',selected)
+  },[n.generation])
+  const excerpt=selection.generation===n.generation?selection.value:''
+  function capture(target:EventTarget) {
+    if(target instanceof HTMLTextAreaElement) {
+      select({generation:n.generation,value:target.value.slice(target.selectionStart,target.selectionEnd)})
+    }
+  }
   const count=noteLength(n.text)
   return <div className="note-editor">
     <Tools key={n.base.id} note={n} back={back}/>
+    <div className="note-organize">
+      <button className="note-summary" aria-label="编辑课题与标签" title={n.base.version?'编辑课题与标签':'首次保存后可编辑课题与标签'}
+        disabled={!n.base.version||n.dirty||!!n.target}
+        onClick={classify}>
+        <LinkSummary fields={{...n.base.fields,...n.patch}} projects={projects}/>
+      </button>
+      <button className="note-convert" disabled={!(excerpt||n.text).trim()||n.composing||n.locked||!!n.target||!!n.patch}
+        onClick={()=>convert(excerpt||n.text)}>
+        <ListPlus/>{excerpt?'选段转任务':'整条转任务'}
+      </button>
+    </div>
     <div className="note-messages">
       {visible&&<UndoBar note={n}/>}
-      <NoteFeedback note={n}/>
+      <NoteFeedback note={n} projects={projects}/>
       {outside&&<div className="note-notice">当前便签不在搜索结果中</div>}
     </div>
-    <div className="note-scroll" key={n.generation}>
+    <div className="note-scroll" ref={paper} key={n.generation} onFocus={e=>capture(e.target)}
+      onSelect={e=>capture(e.target)} onChange={e=>capture(e.target)}>
       <Paper note={n} zone={zone}/>
     </div>
     <div className="note-count">共 {count} 字</div>

@@ -9,7 +9,7 @@ export type Fields = {
     previous_id?:string|null, steps?:Step[], carry?:(Template & {step_titles?:string[]})|null}
   projects: {name:string, archived_at:string|null,description?:string|null,color?:keyof typeof colors}
   events: {title:string, due_on:string, resolved_at:string|null}
-  notes: {body:string,is_pinned?:boolean}
+  notes: {body:string,is_pinned?:boolean,project_id?:string|null,tags?:string[]}
 }
 export type Table = keyof Fields
 type Meta = {id:string, version:number, updated_at:string, created_at?:string}

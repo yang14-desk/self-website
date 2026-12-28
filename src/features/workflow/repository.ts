@@ -3,9 +3,15 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { type Fields, type Row, type Table, type Snapshot } from './model'
 
 type Result = ({status:'saved'|'conflict', row:Row} | {status:'missing'|'deleted', row:null}) & {added?:Row<'tasks'>,removed?:string}
+export type NotePatch=Partial<Omit<Fields['notes'],'body'>>
+function matches(data:Record<string,unknown>,fields:Partial<Row['fields']>) {
+  return Object.entries(fields).every(([key,value])=>Array.isArray(value)
+    ?JSON.stringify(data[key])===JSON.stringify(value):data[key]===value)
+}
+
 export interface Repository {
   load(signal:AbortSignal):Promise<Snapshot>
-  write(row:Row,remove:boolean,signal:AbortSignal,command?:Command,pinOnly?:boolean):Promise<Result>
+  write(row:Row,remove:boolean,signal:AbortSignal,command?:Command,patch?:NotePatch):Promise<Result>
 }
 
 // 游标翻页，不能以短页为结束依据。数量前后不一致或页不完整时保留上轮快照。
@@ -62,7 +68,7 @@ export function repository(client:SupabaseClient, invalidate:()=>void):Repositor
       if (data) {
         uncertain.delete(row.id)
         const found=decode(row.table,data)
-        const same=found.version===1 && Object.entries(row.fields).every(([key,value])=>data[key]===value)
+        const same=found.version===1 && matches(data,row.fields)
         return {status:same?'saved':'conflict',row:found}
       }
     }
@@ -81,7 +87,7 @@ export function repository(client:SupabaseClient, invalidate:()=>void):Repositor
       ])
       return {tasks,projects,events,notes}
     },
-    async write(row,remove,signal,command,pinOnly) {
+    async write(row,remove,signal,command,patch) {
       if(row.table==='tasks'&&command) {
         const {finish,...operation}=command
         const changes={...template(row.fields),repeat_rule:row.fields.repeat_rule??null,
@@ -105,12 +111,9 @@ export function repository(client:SupabaseClient, invalidate:()=>void):Repositor
       }
       let changes:Partial<Row['fields']>|null=remove?null:row.fields
       if(row.table==='notes') {
-        // 撤销是独立新增。仅提交正文和原置顶标记，重试由 insert 按同一新 ID 核实。
-        if(!row.version&&!remove&&row.fields.is_pinned!==undefined) {
-          const {body,is_pinned}=row.fields
-          return insert({...row,fields:{body,is_pinned}},signal)
-        }
-        changes=remove?null:pinOnly?{is_pinned:!!row.fields.is_pinned}:{body:row.fields.body}
+        // 恢复和冲突副本均复用新 ID 核实回执。普通编辑只传本次实际变更的字段。
+        if(!row.version&&!remove&&row.fields.is_pinned!==undefined) return insert(row,signal)
+        changes=remove?null:patch??{body:row.fields.body}
         const pending=pendingNotes.get(row.id)
         if(pending && pending.version===row.version) {
           const {data,error}=await client.from('notes').select().eq('id',row.id).abortSignal(signal).maybeSingle()
@@ -122,7 +125,7 @@ export function repository(client:SupabaseClient, invalidate:()=>void):Repositor
           if(data && data.version!==row.version) {
             const found=decode('notes',data)
             const same=found.version===row.version+1 && pending.changes &&
-              Object.entries(pending.changes).every(([key,value])=>data[key]===value)
+              matches(data,pending.changes)
             pendingNotes.delete(row.id)
             uncertain.delete(row.id)
             return {status:same?'saved':'conflict',row:found}

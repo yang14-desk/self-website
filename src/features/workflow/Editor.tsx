@@ -3,7 +3,7 @@ import {Steps} from './Steps'
 import {ProjectFields} from './Projects'
 import { X } from 'lucide-react'
 import { weekday } from './calendar'
-import { TaskOptions,changeDates } from './TaskOptions'
+import { TaskOptions,changeDates,noteLimit } from './TaskOptions'
 import { base,following,problem,type Action } from './repeat'
 import { priorities,type Row,type Task } from './model'
 import { useDraft } from './Draft'
@@ -43,7 +43,7 @@ export function Editor({flow,selection,close,ref,board=false,docked=false}:{
   const inactive=task&&task.fields.project_id!==flow.data.tasks.find(t=>t.id===task.id)?.fields.project_id&&
     flow.data.projects.some(p=>p.id===task.fields.project_id&&p.fields.archived_at)
   const valid=draft.table==='projects'?draft.fields.name.trim():draft.fields.title.trim() &&
-    (draft.table==='tasks'?!inactive&&!problem(draft.fields)&&!draft.fields.steps?.some(s=>!s.title.trim()):draft.fields.due_on)
+    (draft.table==='tasks'?!inactive&&(draft.fields.note?.length??0)<=noteLimit&&!problem(draft.fields)&&!draft.fields.steps?.some(s=>!s.title.trim()):draft.fields.due_on)
   const instant=selection.immediate&&(!!selection.action||!!selection.remove)&&draft.id===selection.row.id
   const visible=!selection.immediate || !['clean','saving'].includes(phase) || issue
   function apply(patch:Patch,scope=one) {

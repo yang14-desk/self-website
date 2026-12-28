@@ -1,13 +1,13 @@
 import {useContext,useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {DirtyContext} from './Draft'
 import {fresh} from './model'
-import type {Note} from './noteModel'
+import {activeProject,type Note} from './noteModel'
 import type {Workflow} from './useWorkflow'
 
 type Recovery=
   | {phase:'ready',draft:Note,until:number}
   | {phase:'saving'|'failed',draft:Note}
-  | {phase:'done',id:string}
+  | {phase:'done',id:string,detached:boolean}
 
 // 与当前编辑稿独立。恢复期间即使已开始写另一条，也不会替换编辑框。
 export function useNoteUndo(flow:Workflow) {
@@ -28,8 +28,8 @@ export function useNoteUndo(flow:Workflow) {
     return ()=>clearTimeout(timer)
   },[item])
 
-  function remember({body,is_pinned}:Note['fields']) {
-    const draft=fresh('notes',{body,is_pinned:!!is_pinned})
+  function remember({body,is_pinned,tags,project_id}:Note['fields']) {
+    const draft=fresh('notes',{body,is_pinned:!!is_pinned,tags:tags??[],project_id:project_id??null})
     setItem({phase:'ready',draft,until:Date.now()+10000})
   }
   function dismiss() {
@@ -42,9 +42,10 @@ export function useNoteUndo(flow:Workflow) {
     busy.current=true
     setItem({phase:'saving',draft})
     try {
-      const result=await flow.save(draft)
+      const project_id=activeProject(draft.fields.project_id,flow.data.projects)
+      const result=await flow.save({...draft,fields:{...draft.fields,project_id}})
       if(flow.session.aborted) return
-      if(result.status==='saved'&&result.row.id===draft.id) setItem({phase:'done',id:draft.id})
+      if(result.status==='saved'&&result.row.id===draft.id) setItem({phase:'done',id:draft.id,detached:!!draft.fields.project_id&&!project_id})
       else setItem({phase:'failed',draft})
     } catch {
       if(!flow.session.aborted) setItem({phase:'failed',draft})

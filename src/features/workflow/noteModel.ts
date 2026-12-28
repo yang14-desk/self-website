@@ -1,4 +1,4 @@
-import {fresh,type Row} from './model'
+import {fresh,newTask,type Row} from './model'
 
 export type Note=Row<'notes'>
 export const blank=()=>fresh('notes',{body:''})
@@ -53,7 +53,25 @@ export function indexNotes(rows:Note[],today:string,zone:string) {
   }).sort((a,b)=>a.group-b.group || byUpdate(a.row,b.row))
 }
 export type Preview=ReturnType<typeof indexNotes>[number]
-export function filterNotes(items:Preview[],query:string) {
+export function normalizeTags(values:string[]) {
+  return [...new Set(values.map(v=>v.trim()).filter(Boolean))]
+}
+
+export function activeProject(id:string|null|undefined,projects:Row<'projects'>[]) {
+  return projects.find(p=>p.id===id&&!p.fields.archived_at)?.id??null
+}
+
+export function noteTask(source:string,today:string,project:string|null) {
+  const task=newTask(today,project)
+  const {title,body}=splitNote(source)
+  task.fields.title=title.trim()
+  task.fields.note=body||null
+  return task
+}
+
+export function filterNotes(items:Preview[],query:string,project='',tag='') {
+  if(project||tag) items=items.filter(({row:{fields:f}})=>
+    (!project||(f.project_id??'none')===project)&&(!tag||f.tags?.includes(tag)))
   const term=query.trim().toLowerCase()
   if(!term) return items
   return items.flatMap(item=>{

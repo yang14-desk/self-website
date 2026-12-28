@@ -63,10 +63,10 @@ function demoRepo():Repository {
     }
   }
   tasks.forEach((t,i)=>{t.created_at=new Date(Date.now()-i*60000).toISOString()})
-  let data:Snapshot={...empty,tasks,projects,events,notes:new URLSearchParams(location.search).has('sample')?sampleNotes(day):[]}
+  let data:Snapshot={...empty,tasks,projects,events,notes:new URLSearchParams(location.search).has('sample')?sampleNotes(day,projects):[]}
   return {
     async load(){return data},
-    async write(row,remove,_signal,command){
+    async write(row,remove,_signal,command,patch){
       if(row.table==='tasks'&&command){
         const {action}=command
         const original=data.tasks.find(t=>t.id===row.id)
@@ -113,6 +113,7 @@ function demoRepo():Repository {
         const current=data.notes.find(n=>n.id===row.id)
         if(current&&current.version!==row.version) return {status:'conflict',row:current}
         if(!current&&row.version) return {status:'missing',row:null}
+        if(current) row={...row,fields:{...current.fields,...(patch??{body:row.fields.body})}}
       }
       const list=data[row.table].filter(r=>r.id!==row.id)
       const saved={...row,created_at:row.created_at??new Date().toISOString(),version:row.version+1,updated_at:new Date().toISOString()}

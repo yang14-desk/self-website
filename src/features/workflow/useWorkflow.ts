@@ -1,7 +1,7 @@
 import type {Command} from './repeat'
 import { useEffect, useRef, useState } from 'react'
 import { empty, workDay, type Row } from './model'
-import type { Repository } from './repository'
+import type { NotePatch, Repository } from './repository'
 
 export function useWorkflow(repo:Repository,zone:string,session:AbortSignal) {
   const [data,setData]=useState(empty)
@@ -56,13 +56,13 @@ export function useWorkflow(repo:Repository,zone:string,session:AbortSignal) {
     return ()=>window.clearInterval(timer)
   },[zone,now])
 
-  async function save(row:Row,remove=false,command?:Command,pinOnly=false) {
+  async function save(row:Row,remove=false,command?:Command,patch?:NotePatch) {
     if (writing.current.has(row.id) || session.aborted) throw Error('暂时无法写入')
     writing.current.add(row.id)
     if (reading.current) { reading.current.abort(); deferred.current=true }
     try {
       const signal=AbortSignal.any([session,AbortSignal.timeout(12000)])
-      const result=await repo.write(row,remove,signal,command,pinOnly)
+      const result=await repo.write(row,remove,signal,command,patch)
       signal.throwIfAborted()
       setData(previous=>{
         const rows:Row[]=previous[row.table].filter(r=>r.id!==row.id&&r.id!==result.removed&&r.id!==result.added?.id)

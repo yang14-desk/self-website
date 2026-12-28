@@ -5,6 +5,7 @@ import {base,describeRule,following,occurrence,problem,units,type Rule} from './
 import type {Task} from './model'
 import './taskOptions.css'
 
+export const noteLimit=4000
 type Fields=Task['fields']
 type Edit=(patch:Partial<Fields>)=>void
 const workdays=[0,1,2,3,4]
@@ -86,12 +87,15 @@ export function TaskOptions({fields:f,edit,today,one,original,history}:{
         <Preview f={{...f,carry:one?original.carry??original:null}} today={today} one={one}/>
       </>)}
       <label><span><StickyNote size={16}/>备注</span>
-        <textarea aria-label="备注" value={f.note??''} rows={3} maxLength={4000} placeholder="添加准备事项、链接或背景信息…"
+        <textarea aria-label="备注" value={f.note??''} rows={3} maxLength={(f.note?.length??0)>noteLimit?undefined:noteLimit} placeholder="添加准备事项、链接或背景信息…"
           onChange={e=>edit({note:e.target.value||null})}/>
       </label>
+      {!!f.note&&f.note.length>noteLimit&&<p className="rule-error" role="alert">
+        备注超出 {f.note.length-noteLimit} 个字符，请精简至 {noteLimit} 个字符以内。
+      </p>}
       {!history&&<div className="note-tools">
         {r&&!one&&<label><input type="checkbox" checked={r.copy} onChange={e=>update({copy:e.target.checked})}/>后续任务沿用备注</label>}
-        <button type="button" disabled={!f.note} onClick={()=>edit({note:null})}>清空备注</button>
+        <button type="button" disabled={!f.note} onClick={()=>edit({note:null})}>{(f.note?.length??0)>noteLimit?'只用标题':'清空备注'}</button>
       </div>}
     </div>
   </>

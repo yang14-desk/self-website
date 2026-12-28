@@ -14,7 +14,7 @@ export async function isolated() {
     set request.jwt.claim.sub = '${owner}'; set role authenticated;
     insert into preferences(time_zone) values ('Asia/Shanghai')`)
   const tables=['tasks','projects','notes','events','preferences']
-  const control={holdNote:Promise.resolve(),holdTask:Promise.resolve(),lastWrite:0,noteLimit:2,failNotes:false,dropNote:false,noteWrites:0,taskReads:0,failPage:false}
+  const control={holdNote:Promise.resolve(),holdTask:Promise.resolve(),lastWrite:0,noteLimit:2,failNotes:false,dropTask:false,dropNote:false,noteWrites:0,taskReads:0,failPage:false}
   async function attach(context:BrowserContext,root:string) {
     await context.route('**/*',async route=>{
       const req=route.request(),url=new URL(req.url())
@@ -43,6 +43,7 @@ export async function isolated() {
           'insert into '+path+' ('+keys.join(',')+') values ('+keys.map((_,i)=>'$'+(i+1)).join(',')+') returning to_jsonb('+path+') as result',
           rpc?[body.target,body.row_id,body.expected,body.changes&&JSON.stringify(body.changes)]:Object.values(body))
         control.lastWrite=Date.now()
+        if(path==='tasks'&&control.dropTask) {control.dropTask=false;return route.abort()}
         if ((body.target??path)==='notes') { control.noteWrites++; await control.holdNote; if(control.dropNote) {control.dropNote=false;return route.abort()} }
         return send(rows[0].result)
       }
