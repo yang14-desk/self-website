@@ -140,24 +140,27 @@ export function useNote(flow:Workflow,rows:Note[],home:boolean,entry?:string) {
       }
     } else if(immediate) flush(false)
     else if(patch) void submit('links')
-    else if(target) {
-      // 目标按 ID 查当前快照，排序变化不影响选择。
-      request(undefined)
-      if(target.kind==='delete') {erase();return}
-      if(target.kind==='select') {
-        const next=rows.find(n=>n.id===target.id)
-        if(!next) {notify('目标便签已删除，仍停留在当前便签');return}
-        if(next.id!==base.id) open(next)
-      }
-      if(target.kind==='new') open(base.version?blank():base)
-      arrive(target)
-    }
+    else if(target) navigate(target)
   },[rows,base,text,target,patch,saving,failed,issue,conflicted,remote,composing,deleting,retry,allowEmpty,immediate])
 
+  function navigate(to:Destination) {
+    // 等待中的选择按 ID 查最新快照，排序变化不影响选择。
+    request(undefined)
+    if(to.kind==='delete') {erase();return}
+    if(to.kind==='select') {
+      const next=rows.find(n=>n.id===to.id)
+      if(!next) {notify('目标便签已删除，仍停留在当前便签');return}
+      if(next.id!==base.id) open(next)
+    }
+    if(to.kind==='new') open(base.version?blank():base)
+    arrive(to)
+  }
   function choose(to?:Destination) {
     if(composing||locked||failed||issue) return
     notify('')
-    request(to)
+    // 干净稿在本次点击中完成切换，避免紧接着的输入命中即将卸载的旧编辑框。
+    if(to&&!dirty&&!remote&&!retry&&(to.kind==='select'||to.kind==='new')) navigate(to)
+    else request(to)
   }
   function saveNow() {
     if(!composing&&!locked&&!issue&&!cleared&&!failed) flush(true)
