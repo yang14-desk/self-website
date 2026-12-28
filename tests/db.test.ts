@@ -191,13 +191,13 @@ test('P19 旧页回写、新旧混用、版本与新增列权限',async()=>{
   const db=await setup(6)
   try {
     await db.exec("insert into private.site_owner(user_id) values ('"+A+"');set request.jwt.claim.sub='"+A+"';set role authenticated;insert into notes(body) values ('旧稿')")
-    const read=async()=> (await db.query('select * from notes')).rows[0]
+    const read=async()=> (await db.query<Record<string,unknown>>('select * from notes')).rows[0]
     const old=await read()
     await db.exec('reset role')
     await db.exec(sql('migrations/'+migrations[6]))
     await db.exec('set role authenticated')
     expect(await read()).toEqual({...old,is_pinned:false})
-    const write=async(v:number,patch:unknown)=>(await db.query("select write_owned('notes',id,$1,$2)->>'status' as result from notes",[v,JSON.stringify(patch)])).rows[0].result
+    const write=async(v:number,patch:unknown)=>(await db.query<{result:string}>("select write_owned('notes',id,$1,$2)->>'status' as result from notes",[v,JSON.stringify(patch)])).rows[0].result
     expect(await write(1,{is_pinned:true})).toBe('updated')
     expect(await write(1,{body:'过期'})).toBe('conflict')
     expect(await write(2,{body:'旧页'})).toBe('updated')
