@@ -1,0 +1,93 @@
+.workspace main.notes-page { max-width:none; padding:20px clamp(20px,1.7vw,28px) 0 }
+.workspace main.notes-page .research { max-width:none }
+.research .notebook {
+  display:flex; position:relative; padding:0; height:var(--available,calc(100dvh - 40px));
+  overflow:hidden; background:white; color:#152134; --ink:#265eb7; --soft:#edf3fe;
+}
+.notebook svg { width:20px; height:20px; flex:none }
+.notebook button { display:flex; gap:6px; align-items:center; justify-content:center; border-radius:9px }
+.notebook button:focus-visible { outline-offset:-3px }
+.note-browser,.note-editor { min-width:0; display:flex; flex-direction:column }
+.note-browser { flex:none; width:clamp(260px,29%,320px); padding:16px 0 0; border-right:1px solid var(--line) }
+.note-top { display:flex; align-items:center; margin:0 17px 12px; gap:10px }
+.note-top h2 { font-size:21px; font-weight:700 }
+.note-top span { font-size:16px; color:#748195; font-variant-numeric:tabular-nums }
+.note-top .primary { margin-left:auto; padding:7px 13px; font-size:15px; font-weight:600; background:#2c63bc }
+.note-top svg { width:17px }
+.note-search { display:flex; align-items:center; height:37px; flex:none; gap:8px; padding:0 10px 0 12px; margin:0 17px 10px; border-radius:9px; background:#f1f4f8; color:#687993 }
+.note-search svg { width:17px }
+.note-search:focus-within { box-shadow:0 0 0 2px #6894db }
+.note-search input { outline:0; font-size:15px }
+.note-search input::placeholder { color:#65758c }
+.note-search button { width:32px; margin-right:-7px; height:100% }
+.note-list,.note-scroll { min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#d6dfec transparent }
+.note-list { padding:0 10px 14px; scroll-padding:6px }
+.note-list:empty { display:none }
+.notebook .note-list h3 { display:flex; align-items:center; gap:6px; margin:17px 8px 5px; font-size:15px; color:#717e92 }
+.note-list h3 svg { width:15px; height:15px; color:inherit }
+.note-list button {
+  position:relative; width:100%; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:5px 10px;
+  padding:10px 12px; font-size:15px; font-weight:650; text-align:left; min-height:56px;
+}
+.note-list button::after { content:''; position:absolute; inset:auto 8px 0; height:1px; background:#edf0f5 }
+.note-list time,.note-list small { font-size:13px; color:#627087; font-weight:400 }
+.note-list small { grid-column:1/-1 }
+.note-list span,.note-list small { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.note-list mark { background:#ffe49a; color:#28354a; border-radius:2px }
+.note-list button:hover,.note-tools button:hover,.note-search button:hover { background:#f4f7fc }
+.note-list button[aria-pressed=true] { background:#eaf1fd; color:#2056ae }
+.note-list button[aria-pressed=true]::after { display:none }
+.note-list button[aria-pressed=true] small { color:#475b77 }
+.note-empty { display:grid; justify-items:center; gap:8px; padding:50px 16px; color:var(--muted); text-align:center }
+.note-editor { flex:1 }
+.note-tools { display:flex; align-items:center; min-height:56px; padding:0 16px 0 24px; border-bottom:1px solid var(--line); color:#5e6f88 }
+.note-state,.note-tools button { display:flex; align-items:center; gap:8px }
+.note-tools button { width:44px; height:44px }
+.note-tools button[aria-pressed=true] { color:var(--ink) }
+.note-tools button[aria-pressed=true] svg { transform:rotate(38deg) }
+.note-state { margin-right:auto; font-size:15px }
+.notebook .note-state .sync { margin:0; color:inherit; font-size:inherit }
+.note-state svg { width:23px; height:23px }
+.note-tools .note-back { display:none; width:auto; color:var(--ink); gap:2px; padding-right:8px }
+.note-menu { position:relative }
+.note-menu .note-remove { position:absolute; z-index:1; top:100%; right:0; width:132px; border:1px solid var(--line); color:#ab3c31; background:white; box-shadow:0 5px 20px #19385e1a }
+.note-scroll { flex:1; scroll-padding-block:24px }
+.note-paper { padding:25px clamp(28px,3.3vw,48px) 20px; max-width:940px; margin:auto; height:100%; display:flex; flex-direction:column }
+.notebook .note-paper textarea {
+  display:block; flex:1 0 auto; resize:none; field-sizing:content; overflow:hidden; outline:none;
+  border:0; border-radius:0; padding:0; font-size:17px; line-height:1.8; min-height:5em;
+  width:100%; margin:18px 0 0; color:inherit; caret-color:var(--ink); overflow-wrap:anywhere;
+}
+.notebook .note-paper .note-heading { margin:0; flex:none; min-height:1.4em; font-size:28px; line-height:1.4; font-weight:700; letter-spacing:.01em }
+.note-paper textarea:focus-visible { box-shadow:-3px 0 0 -1px #bad3fc }
+.note-paper textarea::placeholder { color:#9ca9ba; font-weight:400 }
+.note-paper time { display:block; margin-top:7px; font-size:14px; color:var(--muted) }
+.note-count { padding:9px 22px 15px; text-align:right; font-size:14px; color:var(--muted) }
+.note-messages { max-height:40%; overflow:auto; flex:none }
+.note-notice,.note-warning,.note-messages .conflict { padding:8px 14px; margin:0; font-size:14px; border-radius:0 }
+.note-notice { background:#f3f7fd; color:#355e9d }
+.note-warning { background:#fff6ed; color:#8f471e }
+.note-warning button,.note-messages button { display:inline-flex; padding:6px 9px; color:var(--blue) }
+.note-warning button:hover,.note-messages button:hover { text-decoration:underline }
+.notebook[data-compact=true] .note-browser { width:100%; border:0 }
+.notebook[data-compact=true][data-detail=true] .note-browser,
+.notebook[data-compact=true][data-detail=false] .note-editor { display:none }
+.notebook[data-compact=true] .note-back { display:flex }
+.notebook[data-compact=true] .note-top button,.notebook[data-compact=true] .note-search { height:44px }
+.notebook[data-compact=true] .note-tools { padding:0 5px; min-height:52px }
+.notebook[data-compact=true] .note-state { margin:0 auto; font-size:12px }
+.notebook[data-compact=true] .note-state svg { display:none }
+.notebook[data-compact=true] .note-paper { padding:19px 18px }
+.notebook[data-compact=true] .note-heading { font-size:24px }
+.notebook[data-compact=true] .note-search input { font-size:16px }
+.notebook[data-compact=true] .note-count { padding:5px 16px 9px }
+@media(max-width:1150px) {
+  .workspace main.notes-page { padding-top:15px }
+}
+@media(max-width:800px) {
+  .workspace main.notes-page { padding:12px 10px 0 }
+}
+@media(max-width:380px) {
+  .note-tools .note-back { font-size:13px; padding-right:0 }
+  .note-state { max-width:65px; text-align:center }
+}

@@ -1,52 +1,193 @@
-import { useEffect, useRef } from 'react'
-import { ChevronRight, StickyNote } from 'lucide-react'
-import { fresh, type Row } from './model'
-import { useDraft } from './Draft'
-import type { Workflow } from './useWorkflow'
+import {memo,useEffect,useEffectEvent,useLayoutEffect,useMemo,useRef,useState} from 'react'
+import {ChevronRight,Pin,Plus,Search,StickyNote,X} from 'lucide-react'
+import {filterNotes,groups,indexNotes,type Preview} from './noteModel'
+import {NoteEditor,NoteFeedback} from './NoteEditor'
+import {useNote} from './useNote'
+import type {Workflow} from './useWorkflow'
 
-const blank=()=>fresh('notes',{body:''})
-
-export function Notes({flow,home}:{flow:Workflow,home:boolean}) {
-  const {draft,edit,replace,phase,save,feedback,dirty,issue,saving}=useDraft(flow,blank)
+export function QuickNote({flow}:{flow:Workflow}) {
+  const n=useNote(flow,flow.data.notes,true)
   const input=useRef<HTMLTextAreaElement>(null)
-  const current=flow.data.notes.find(n=>n.id===draft.id)
-  // 未编辑的便签跟随远端。输入中只更新列表，保留当前版本用于冲突检测。
   useEffect(()=>{
-    if (!dirty && draft.version && current?.version!==draft.version) replace(current??blank())
-  },[current,draft,dirty])
-  useEffect(()=>{
-    if (phase!=='dirty' || issue || (!draft.version && !draft.fields.body.trim())) return
-    const timer=setTimeout(()=>void save(),1000)
-    return ()=>clearTimeout(timer)
-  },[draft,phase,issue])
-  function choose(row:Row<'notes'>) {
-    if (saving || (dirty && !confirm('放弃尚未保存的便签内容？'))) return
-    replace(row)
-    input.current?.focus()
-  }
+    if(!n.arrived) return
+    if(n.arrived.kind==='all') location.hash='#/notes'
+    else input.current?.focus()
+    n.arrive(undefined)
+  },[n.arrived])
   return <section className="panel notes">
-    <div className="row">
-      <h2><StickyNote/>{home?'快速便签':'便签'}</h2>
-      {home && <a className="more" href="#/notes">全部便签<ChevronRight/></a>}
+    <div className="row"><h2><StickyNote/>快速便签</h2>
+      <a className="more" href="#/notes" onClick={e=>{
+        if(!n.failed&&!n.issue&&n.dirty) {e.preventDefault();n.choose({kind:'all'})}
+      }}>全部便签<ChevronRight/></a>
     </div>
-    <textarea ref={input} rows={home?3:8} aria-label="便签正文" placeholder="记下想法，停笔后自动保存…"
-      value={draft.fields.body} onChange={e=>{
-        const body=e.target.value
-        if (!draft.version && !body && !saving && !issue && phase!=='failed') replace(blank())
-        else edit({body})
-      }}/>
-    {feedback}
+    <textarea ref={input} rows={3} aria-label="便签正文" placeholder="记下想法，停笔后自动保存…"
+      value={n.text} readOnly={n.locked} onChange={e=>n.edit(e.target.value)}
+      onCompositionStart={()=>n.compose(true)} onCompositionEnd={()=>n.compose(false)}/>
+    <div className="sync" aria-live="polite">{n.status}<NoteFeedback note={n}/></div>
     <div className="row actions">
-      {!!draft.version && <button className="danger" disabled={saving||issue}
-        onClick={()=>{if (confirm('确认删除这条便签及当前修改？')) void save(true)}}>删除便签</button>}
-      <button className="link" disabled={saving} onClick={()=>choose(blank())}>新建便签</button>
+      {!!n.base.version&&<button className="danger" disabled={!!n.saving||n.issue||!!n.failed||n.cleared} onClick={n.erase}>删除便签</button>}
+      <button className="link" onClick={()=>n.choose({kind:'new'})}>新建便签</button>
     </div>
-    {!home && <div className="note-list">
-      {flow.data.notes.map(n=><button key={n.id} disabled={saving} aria-pressed={n.id===draft.id}
-        onClick={()=>choose(n)}>
-        <span className="truncate">{n.fields.body.split(/\r?\n/,1)[0]||'空白首行'}</span>
-        <time>{new Date(n.updated_at).toLocaleString('zh-CN',{timeZone:flow.zone})}</time>
-      </button>)}
-    </div>}
+  </section>
+}
+
+function highlight(text:string,term:string) {
+  if(!term) return text
+  const lower=text.toLowerCase(),needle=term.toLowerCase()
+  const result=[]
+  let start=0,at=lower.indexOf(needle)
+  while(at!==-1) {
+    result.push(text.slice(start,at),<mark key={at}>{text.slice(at,at+term.length)}</mark>)
+    start=at+term.length
+    at=lower.indexOf(needle,start)
+  }
+  return [...result,text.slice(start)]
+}
+
+const List=memo(function List({items,term,selected}:{items:Preview[],term:string,selected:string}) {
+  const focus=items.some(i=>i.row.id===selected)?selected:items[0]?.row.id
+  return items.map(({row,group,title,summary,label},i)=><div key={row.id}>
+    {group!==items[i-1]?.group&&<h3>{group===0&&<Pin/>}{groups[group]}</h3>}
+    <button data-id={row.id} tabIndex={row.id===focus?0:-1} aria-pressed={row.id===selected}>
+      <span>{highlight(title,term)}</span>
+      <time dateTime={row.updated_at}>{label}</time>
+      {summary&&<small>{highlight(summary,term)}</small>}
+    </button>
+  </div>)
+})
+
+export function Notes({flow}:{flow:Workflow}) {
+  const items=useMemo(()=>indexNotes(flow.data.notes,flow.today,flow.zone),[flow.data.notes,flow.today,flow.zone])
+  const rows=useMemo(()=>items.map(i=>i.row),[items])
+  const n=useNote(flow,rows,false)
+  const [query,setQuery]=useState('')
+  const term=query.trim()
+  const matches=useMemo(()=>filterNotes(items,term),[items,term])
+  const [detail,show]=useState(!!history.state?.noteDetail)
+  const [compact,narrow]=useState(false)
+  const root=useRef<HTMLElement>(null)
+  const list=useRef<HTMLDivElement>(null)
+  const search=useRef<HTMLInputElement>(null)
+  const create=useRef<HTMLButtonElement>(null)
+  const original=useRef(0)
+  const position=useRef(0)
+  const restore=useRef(false)
+  const focus=useRef<'new'|'list'|null>(null)
+  const selected=n.base.id
+  const active=()=>list.current?.querySelector<HTMLButtonElement>('button[aria-pressed=true]')
+  const onPop=useEffectEvent(()=>{
+    if(location.hash!=='#/notes'||history.state?.noteDetail||!detail) return
+    if(n.dirty) history.pushState({noteDetail:true},'')
+    n.choose({kind:'back'})
+  })
+  useLayoutEffect(()=>{
+    const el=root.current!
+    const size=()=>{
+      if(el.clientWidth<760&&el.querySelector('.note-editor')?.contains(document.activeElement)) show(true)
+      narrow(el.clientWidth<760)
+      const viewport=window.visualViewport
+      const height=viewport?viewport.height+viewport.offsetTop:innerHeight
+      el.style.setProperty('--available',Math.max(190,height-el.getBoundingClientRect().top-(innerWidth<=800?10:20))+'px')
+    }
+    const observer=new ResizeObserver(size)
+    observer.observe(el.parentElement!)
+    size()
+    window.visualViewport?.addEventListener('resize',size)
+    window.addEventListener('resize',size)
+    window.addEventListener('popstate',onPop)
+    return ()=>{
+      observer.disconnect()
+      window.visualViewport?.removeEventListener('resize',size)
+      window.removeEventListener('resize',size)
+      window.removeEventListener('popstate',onPop)
+    }
+  },[])
+  useLayoutEffect(()=>{
+    if(!compact||!detail||history.state?.noteDetail) return
+    history.pushState({noteDetail:true},'')
+  },[compact,detail])
+  useLayoutEffect(()=>{
+    if(!n.arrived) return
+    const kind=n.arrived.kind
+    if(kind==='back') {
+      show(false)
+      if(history.state?.noteDetail) history.back()
+      focus.current='list'
+    } else {
+      if(kind==='new') {
+        setQuery('')
+        position.current=0
+        focus.current='new'
+      }
+      show(true)
+    }
+    n.arrive(undefined)
+  },[n.arrived])
+  useLayoutEffect(()=>{
+    if(n.arrived) return
+    if(focus.current==='list') {
+      list.current!.scrollTop=position.current
+      const button=active()
+      const destination=button??create.current
+      destination?.focus({preventScroll:true})
+      button?.scrollIntoView({block:'nearest'})
+    }
+    if(focus.current==='new') root.current?.querySelector<HTMLTextAreaElement>('.note-heading')?.focus()
+    focus.current=null
+  },[detail,n.arrived,n.generation])
+  useLayoutEffect(()=>{
+    if(!list.current) return
+    list.current.scrollTop=restore.current?original.current:0
+    restore.current=false
+  },[term])
+  useLayoutEffect(()=>{
+    if(!compact&&n.base.version) active()?.scrollIntoView({block:'nearest'})
+  },[selected,n.base.version])
+  useEffect(()=>{
+    if(n.notice!=='已复制') return
+    const timer=setTimeout(()=>n.notify(''),2000)
+    return ()=>clearTimeout(timer)
+  },[n.notice])
+  function filter(value:string) {
+    if(!term&&value.trim()) original.current=list.current!.scrollTop
+    restore.current=!!term&&!value.trim()
+    setQuery(value)
+  }
+  function clear() {filter('');search.current?.focus()}
+  function choose(id?:string) {
+    position.current=list.current!.scrollTop
+    n.choose(id?{kind:'select',id}:{kind:'new'})
+  }
+  return <section ref={root} className="panel notes notebook" data-compact={compact} data-detail={detail}
+    onKeyDown={e=>{
+      if(e.nativeEvent.isComposing||n.composing) return
+      if(e.key==='Escape'&&query) clear()
+    }}>
+    <div className="note-browser">
+      <div className="note-top">
+        <h2>便签</h2><span aria-live="polite">{term?matches.length+' / ':''}{items.length}</span>
+        <button className="primary" ref={create} aria-label="新建便签" onClick={()=>choose()}><Plus/>新建</button>
+      </div>
+      <div className="note-search">
+        <Search/><input aria-label="搜索便签" ref={search} placeholder="搜索便签" autoComplete="off"
+          value={query} onChange={e=>filter(e.target.value)}/>
+        {query&&<button aria-label="清除搜索" onClick={clear}><X/></button>}
+      </div>
+      <div className="note-list" ref={list} onClick={e=>{
+        const id=(e.target as Element).closest('button')?.dataset.id
+        if(id) choose(id)
+      }} onKeyDown={e=>{
+        if(!['ArrowUp','ArrowDown'].includes(e.key)||e.nativeEvent.isComposing||n.composing) return
+        e.preventDefault()
+        const buttons=Array.from(e.currentTarget.querySelectorAll('button'))
+        buttons[buttons.indexOf(e.target as HTMLButtonElement)+(e.key==='ArrowDown'?1:-1)]?.focus()
+      }}>
+        <List items={matches} term={term} selected={selected}/>
+      </div>
+      {!matches.length&&<div className="note-empty">{term?<>没有匹配的便签<button className="link" onClick={clear}>清除搜索</button></>:
+        <>还没有便签，直接写下第一条</>}</div>}
+    </div>
+    <NoteEditor note={n} zone={flow.zone} back={()=>n.choose({kind:'back'})}
+      outside={!!term&&!!n.base.version&&!matches.some(i=>i.row.id===selected)}/>
   </section>
 }

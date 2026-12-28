@@ -15,12 +15,13 @@ import { useWorkflow } from '../features/workflow/useWorkflow'
 import type { Session } from '../features/workflow/board'
 import type { LeaveGuard } from '../features/workflow/LeavePrompt'
 import { Records } from '../features/workflow/Records'
-import { Notes } from '../features/workflow/Notes'
+import { Notes,QuickNote } from '../features/workflow/Notes'
 import { Search } from '../features/search/Search'
 import { Collection } from '../features/bookmarks/Collection'
 import { ownerRoute, taskViews } from './routes'
 import { useCatalog } from './useCatalog'
 import './workspace.css'
+import '../features/workflow/notes.css'
 
 const links = [
   ['#/', '首页', House], ['#/bookmarks','收藏夹',BookMarked], ['#/tasks','任务',ListChecks],
@@ -118,15 +119,15 @@ export default function Workspace({repo,signal,modified,label,exit,account,zone,
       </nav>
       <footer><p>{label ?? '站主已登录'}</p><button disabled={model.busy} onClick={requestExit}><LogOut/>退出</button></footer>
     </aside>
-    <main className={home?'desk':''}>
+    <main className={home?'desk':route==='#/notes'?'notes-page':''}>
       {(home || route==='#/bookmarks') && <Resources zone={zone} key={route} home={home} provider={provider} model={model} review={review} reviewed={()=>reviewing(false)}/>}
       {privateView && <div className="research" key={'research:'+route}>
         {flow.status==='failed' && <div className="fetch-error" role="alert">刷新失败，数据可能不是最新。
           <button className="link" onClick={()=>void flow.refresh()}>重新读取</button></div>}
         {!zone?<p>{retryPreferences?<>无法读取偏好。<button className="link" onClick={retryPreferences}>重试</button></>:'正在读取工作时区…'}</p>:
-          flow.status==='loading'?<p>正在读取私人记录…</p>:<>
+          flow.status==='loading'?<p>正在读取私人记录…</p>:route==='#/notes'&&flow.status==='failed'&&!flow.loaded?null:<>
             {route!=='#/notes' && <Records flow={flow} route={route} filters={filters.current} guard={guard}/>}
-            {(home || route==='#/notes') && <Notes flow={flow} home={home}/>}
+            {home?<QuickNote flow={flow}/>:route==='#/notes'&&<Notes flow={flow}/>}
             {home && <Focus clock={clock} settings={settings} compact/>}
           </>}
       </div>}

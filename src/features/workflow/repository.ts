@@ -5,7 +5,7 @@ import { type Fields, type Row, type Table, type Snapshot } from './model'
 type Result = ({status:'saved'|'conflict', row:Row} | {status:'missing'|'deleted', row:null}) & {added?:Row<'tasks'>,removed?:string}
 export interface Repository {
   load(signal:AbortSignal):Promise<Snapshot>
-  write(row:Row,remove:boolean,signal:AbortSignal,command?:Command):Promise<Result>
+  write(row:Row,remove:boolean,signal:AbortSignal,command?:Command,pinOnly?:boolean):Promise<Result>
 }
 
 // 游标翻页，不能以短页为结束依据。数量前后不一致或页不完整时保留上轮快照。
@@ -38,6 +38,8 @@ function decode<K extends Table>(table:K,raw:Raw):Row<K> {
 
 export function repository(client:SupabaseClient, invalidate:()=>void):Repository {
   const uncertain=new Set<string>()
+  // 写入结果不明时留下请求快照。下次写同一条前先核对版本及实际变化。
+  const pendingNotes=new Map<string,{version:number,changes:Partial<Fields['notes']>|null}>()
   function check(error:{code:string}|null) {
     if (!error) return
     if (['42501','PGRST301','PGRST303'].includes(error.code)) invalidate()
@@ -79,7 +81,7 @@ export function repository(client:SupabaseClient, invalidate:()=>void):Repositor
       ])
       return {tasks,projects,events,notes}
     },
-    async write(row,remove,signal,command) {
+    async write(row,remove,signal,command,pinOnly) {
       if(row.table==='tasks'&&command) {
         const {finish,...operation}=command
         const changes={...template(row.fields),repeat_rule:row.fields.repeat_rule??null,
@@ -101,14 +103,46 @@ export function repository(client:SupabaseClient, invalidate:()=>void):Repositor
         const {completed_at}=row.fields
         row={...row,fields:{...template(row.fields),completed_at}}
       }
+      let changes:Partial<Row['fields']>|null=remove?null:row.fields
+      if(row.table==='notes') {
+        changes=remove?null:pinOnly?{is_pinned:!!row.fields.is_pinned}:{body:row.fields.body}
+        const pending=pendingNotes.get(row.id)
+        if(pending && pending.version===row.version) {
+          const {data,error}=await client.from('notes').select().eq('id',row.id).abortSignal(signal).maybeSingle()
+          check(error)
+          if(!data && row.version) {
+            pendingNotes.delete(row.id)
+            return {status:remove&&!pending.changes?'deleted':'missing',row:null}
+          }
+          if(data && data.version!==row.version) {
+            const found=decode('notes',data)
+            const same=found.version===row.version+1 && pending.changes &&
+              Object.entries(pending.changes).every(([key,value])=>data[key]===value)
+            pendingNotes.delete(row.id)
+            uncertain.delete(row.id)
+            return {status:same?'saved':'conflict',row:found}
+          }
+          uncertain.delete(row.id)
+        }
+        pendingNotes.set(row.id,{version:row.version,changes})
+        if(!row.version&&!remove) {
+          const result=await insert({...row,fields:{body:row.fields.body}},signal)
+          pendingNotes.delete(row.id)
+          return result
+        }
+      }
       if (!row.version && !remove) return insert(row,signal)
       const {data,error}=await client.rpc('write_owned',{
-        target:row.table,row_id:row.id,expected:row.version,changes:remove?null:row.fields,
+        target:row.table,row_id:row.id,expected:row.version,changes,
       }).abortSignal(signal)
       check(error)
-      if (data?.status==='missing') return {status:'missing',row:null}
+      if (data?.status==='missing') {
+        pendingNotes.delete(row.id)
+        return {status:'missing',row:null}
+      }
       const result=decode(row.table,data.row)
       if (result.id!==row.id) throw Error('写入未确认')
+      pendingNotes.delete(row.id)
       if (data.status==='conflict') return {status:'conflict',row:result}
       if (remove && data.status==='deleted') return {status:'deleted',row:null}
       if (!remove && data.status==='updated' && result.version===row.version+1) return {status:'saved',row:result}

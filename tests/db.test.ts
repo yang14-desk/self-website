@@ -163,7 +163,7 @@ test('P5-005 虚构站主和五表备份在新实例恢复后仍有权限隔离�
       "insert into events(title,due_on) values ('会议甲','2026-12-31');"+
       "insert into preferences(time_zone) values ('Asia/Shanghai');"+
       "insert into notes(body) values ('便签甲');"+
-      "select write_owned('notes',id,1,jsonb_build_object('body','便签乙')) from notes;")
+      "select write_owned('notes',id,1,jsonb_build_object('body','便签乙','is_pinned',true)) from notes;")
     expected=await snapshot(before)
     expect(expected.map(r=>r.length)).toEqual([1,1,1,1,1])
     await before.exec('reset role')
@@ -186,3 +186,31 @@ test('P5-005 虚构站主和五表备份在新实例恢复后仍有权限隔离�
     for(const table of tables) await expect(restored.query('select * from '+table)).rejects.toMatchObject({code:'42501'})
   } finally {await restored.close()}
 },45000)
+
+test('P19 旧页回写、新旧混用、版本与新增列权限',async()=>{
+  const db=await setup(6)
+  try {
+    await db.exec("insert into private.site_owner(user_id) values ('"+A+"');set request.jwt.claim.sub='"+A+"';set role authenticated;insert into notes(body) values ('旧稿')")
+    const read=async()=> (await db.query('select * from notes')).rows[0]
+    const old=await read()
+    await db.exec('reset role')
+    await db.exec(sql('migrations/'+migrations[6]))
+    await db.exec('set role authenticated')
+    expect(await read()).toEqual({...old,is_pinned:false})
+    const write=async(v:number,patch:unknown)=>(await db.query("select write_owned('notes',id,$1,$2)->>'status' as result from notes",[v,JSON.stringify(patch)])).rows[0].result
+    expect(await write(1,{is_pinned:true})).toBe('updated')
+    expect(await write(1,{body:'过期'})).toBe('conflict')
+    expect(await write(2,{body:'旧页'})).toBe('updated')
+    expect(await read()).toMatchObject({body:'旧页',is_pinned:true})
+    expect(await write(3,{body:'带回置顶',is_pinned:true})).toBe('updated')
+    for(const patch of [{},{owner_id:D},{version:1},{is_pinned:null},{is_pinned:'false'}]) {
+      await expect(write(4,patch)).rejects.toMatchObject({code:'22023'})
+    }
+    await db.exec("insert into notes(id,body,is_pinned) select gen_random_uuid(),body,is_pinned from notes")
+    expect((await db.query('select is_pinned from notes')).rows).toEqual([{is_pinned:true},{is_pinned:true}])
+    await expect(db.exec('update notes set is_pinned=false')).rejects.toMatchObject({code:'42501'})
+    await db.exec("set request.jwt.claim.sub='"+D+"'")
+    await expect(db.exec("insert into notes(body,is_pinned) values ('X',true)")).rejects.toMatchObject({code:'42501'})
+    await expect(db.exec("select write_owned('notes',gen_random_uuid(),1,jsonb_build_object('is_pinned',true))")).rejects.toMatchObject({code:'42501'})
+  } finally {await db.close()}
+},30000)

@@ -1,3 +1,4 @@
+import {sampleNotes} from './sampleNotes'
 import {weekday,moveDays} from '../features/workflow/calendar'
 import {following,occurrence,restorable,template,base} from '../features/workflow/repeat'
 import { clearTimer } from './device'
@@ -62,7 +63,7 @@ function demoRepo():Repository {
     }
   }
   tasks.forEach((t,i)=>{t.created_at=new Date(Date.now()-i*60000).toISOString()})
-  let data:Snapshot={...empty,tasks,projects,events}
+  let data:Snapshot={...empty,tasks,projects,events,notes:new URLSearchParams(location.search).has('sample')?sampleNotes(day):[]}
   return {
     async load(){return data},
     async write(row,remove,_signal,command){
@@ -107,6 +108,11 @@ function demoRepo():Repository {
         if(added) tasks.unshift(added)
         data={...data,tasks}
         return removed===row.id?{status:'deleted',row:null,added,removed}:{status:'saved',row:saved,added,removed}
+      }
+      if(row.table==='notes'){
+        const current=data.notes.find(n=>n.id===row.id)
+        if(current&&current.version!==row.version) return {status:'conflict',row:current}
+        if(!current&&row.version) return {status:'missing',row:null}
       }
       const list=data[row.table].filter(r=>r.id!==row.id)
       const saved={...row,created_at:row.created_at??new Date().toISOString(),version:row.version+1,updated_at:new Date().toISOString()}
