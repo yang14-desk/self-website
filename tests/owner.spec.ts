@@ -696,9 +696,13 @@ test('P11 窄屏、长标题与备注、跨日、键盘完成和恢复',async({p
   const panel=page.locator('.board-editor')
   await panel.getByLabel('任务标题').fill('长标题'+'A'.repeat(240))
   await panel.getByLabel('备注',{exact:true}).fill('长备注'.repeat(1200))
-  for(const width of [1920,1366,1024,940,768,375,320]){
+  for(const width of [1920,1366,1024,960,940,768,375,320]){
     await page.setViewportSize({width,height:768})
-    await expect(page.locator('.docked')).toHaveCount(width>=940?1:0)
+    // CR-011 以内容区为准，系统滚动条可能占用 15px。
+    const available=await page.locator('.task-board').evaluate(el=>el.getBoundingClientRect().width)
+    if(width>=960) expect(available).toBeGreaterThanOrEqual(900)
+    if(width<=768) expect(available).toBeLessThan(900)
+    await expect(page.locator('.docked')).toHaveCount(available>=900?1:0)
     await expect(panel).toBeVisible()
     expect(await panel.evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true)
     await expect(panel.getByLabel('备注',{exact:true})).toHaveValue('长备注'.repeat(1200))
