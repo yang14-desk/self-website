@@ -187,7 +187,7 @@ export function NoteEditor({note:n,zone,back,outside,visible,projects,classify,c
     return ()=>el.removeEventListener('select',selected)
   },[n.generation])
   const excerpt=selection.generation===n.generation?selection.value:''
-  function capture(target:EventTarget) {
+  function capture(target:EventTarget|null) {
     if(target instanceof HTMLTextAreaElement) {
       select({generation:n.generation,value:target.value.slice(target.selectionStart,target.selectionEnd)})
     }
