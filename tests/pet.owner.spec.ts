@@ -197,7 +197,8 @@ test('P23 清理旧素材选项，保留已保存的尺寸与自定义动作',as
   await expect(page.getByLabel('启用互动')).toBeEnabled()
   await expect(page.getByText('内置素材',{exact:true})).toHaveCount(0)
   for(const name of ['idle.webp','still.png']){
-    expect((await page.request.get('./local-pet/'+name)).status()).toBe(404)
+    // 按图片请求验证旧路径，避免开发服务器把通配 Accept 回退到 HTML 首页。
+    expect((await page.request.get('./local-pet/'+name,{headers:{Accept:'image/webp,image/png'}})).status()).toBe(404)
   }
   await page.getByLabel('导入放松').click()
   await page.locator('input[type=file]').setInputFiles(await sampleImage(page,'custom.png'))
