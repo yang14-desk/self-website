@@ -20,6 +20,8 @@ import { Search } from '../features/search/Search'
 import { Collection } from '../features/bookmarks/Collection'
 import { ownerRoute, taskViews } from './routes'
 import { useCatalog } from './useCatalog'
+import { LocalPet } from './LocalPet'
+import { PetSettings, usePetProfile } from './pet/PetSettings'
 import './workspace.css'
 import '../features/workflow/notes.css'
 
@@ -55,6 +57,7 @@ export default function Workspace({repo,signal,modified,label,exit,account,zone,
   const [review,reviewing]=useState(false)
   const clock=useFocus(timerKey??scope,settings?.current,signal)
   const flow=useWorkflow(repo,zone??'UTC',signal)
+  const pet=usePetProfile(scope)
   // 待跳转目标只在这次登录内传递。离开被取消时也要消费，避免下次误选。
   const requestedNote=useRef<string|undefined>(undefined)
   const [noteEntry,setNoteEntry]=useState<string>()
@@ -106,6 +109,7 @@ export default function Workspace({repo,signal,modified,label,exit,account,zone,
   async function requestExit() {
     if(guard.current?.(requestExit)) return
     if (canExit ? !canExit() : pending.current.size && !confirm('放弃尚未保存的修改并退出？')) return
+    if (pet.dirty && !confirm('桌宠设置尚未保存，放弃修改并退出？')) return
     if (await model.beforeExit()) exit()
     else ask(true)
   }
@@ -128,6 +132,8 @@ export default function Workspace({repo,signal,modified,label,exit,account,zone,
         <MineEntry key={scope} reminder={clock.reminder} role="owner" route={route} menu={menu}/>
         <a href="#/account" aria-current={route==='#/account'?'page':undefined}><CircleUserRound/>账号</a>
       </nav>
+      {pet.draft.show && <LocalPet profile={pet.draft} completed={flow.completionCount}
+        phase={clock.round.state==='running'?clock.round.phase:null}/>}
       <footer><p>{label ?? '站主已登录'}</p><button disabled={model.busy} onClick={requestExit}><LogOut/>退出</button></footer>
     </aside>
     <main className={home?'desk':route==='#/notes'?'notes-page':''}>
@@ -142,7 +148,10 @@ export default function Workspace({repo,signal,modified,label,exit,account,zone,
             {home && <Focus clock={clock} settings={settings} compact/>}
           </>}
       </div>}
-      {route==='#/account' && (account ?? <section className="panel"><h2>账号</h2><p>本机演示不连接账号</p></section>)}
+      {route==='#/account' && <div className="owner-account">
+        {account}
+        <PetSettings model={pet}/>
+      </div>}
       {route==='#/focus' && <div className="research"><Focus clock={clock} settings={settings} retry={retryPreferences}/></div>}
     </main>
     {leaving && <Modal title="本机收藏尚未发布" close={()=>ask(false)}>

@@ -5,13 +5,24 @@ import { productionConfig } from './production.ts'
 import { base, repo } from '../shared/target.ts'
 import { checkLogo } from './check-logos.ts'
 import { hasPrivateData } from './privacy.ts'
+import { petFiles } from './pet-files.ts'
+import { createHash } from 'node:crypto'
 
 const config=productionConfig(process.env)
 let js=''
+const remaining=new Map(petFiles)
 for (const entry of readdirSync('dist', { recursive: true, withFileTypes: true })) {
   if (entry.isDirectory()) continue
   const path = (entry.parentPath + '/' + entry.name).replaceAll('\\', '/')
   if (entry.isFile() && checkLogo(path)) continue
+  if (entry.isFile() && path.startsWith('dist/local-pet/')) {
+    const name=path.slice(5)
+    if (remaining.get(name)!==createHash('sha256').update(readFileSync(path)).digest('hex')) {
+      throw Error('桌宠文件不在核准清单内或内容已变动')
+    }
+    remaining.delete(name)
+    continue
+  }
   if (!entry.isFile() || !/^dist\/(index\.html|data\/bookmarks\.json|version\.json|assets\/[\w.-]+\.(js|css|svg))$/.test(path)) {
     throw Error('产物中含有未允许的文件')
   }
@@ -28,6 +39,7 @@ for (const entry of readdirSync('dist', { recursive: true, withFileTypes: true }
     throw Error('产物中发现敏感特征')
   }
 }
+if(remaining.size || !js.includes('桌宠设置') || !js.includes('超能光束')) throw Error('桌宠素材或设置缺失')
 const load = (file: string) => JSON.parse(readFileSync(file, 'utf8'))
 const html=readFileSync('dist/index.html','utf8')
 if (!html.includes('src="'+base+'assets/') || !js.includes(config.url) || !js.includes(config.key) ||

@@ -7,6 +7,7 @@ export function useWorkflow(repo:Repository,zone:string,session:AbortSignal) {
   const [data,setData]=useState(empty)
   const [status,setStatus]=useState<'loading'|'ready'|'failed'>('loading')
   const [loaded,setLoaded]=useState(false)
+  const [completionCount,setCompletionCount]=useState(0)
   const [now,setNow]=useState(new Date())
   const reading=useRef<AbortController|null>(null)
   const writing=useRef(new Set<string>())
@@ -64,6 +65,10 @@ export function useWorkflow(repo:Repository,zone:string,session:AbortSignal) {
       const signal=AbortSignal.any([session,AbortSignal.timeout(12000)])
       const result=await repo.write(row,remove,signal,command,patch)
       signal.throwIfAborted()
+      if(result.status==='saved' && result.row.table==='tasks' && result.row.fields.completed_at &&
+        !data.tasks.find(task=>task.id===row.id)?.fields.completed_at) {
+        setCompletionCount(n=>n+1)
+      }
       setData(previous=>{
         const rows:Row[]=previous[row.table].filter(r=>r.id!==row.id&&r.id!==result.removed&&r.id!==result.added?.id)
         if (result.row) rows.unshift(result.row)
@@ -77,6 +82,6 @@ export function useWorkflow(repo:Repository,zone:string,session:AbortSignal) {
       if (deferred.current && !writing.current.size) void refresh()
     }
   }
-  return {data,status,loaded,session,refresh,save,today:workDay(zone,now),zone,now}
+  return {data,status,loaded,completionCount,session,refresh,save,today:workDay(zone,now),zone,now}
 }
 export type Workflow=ReturnType<typeof useWorkflow>

@@ -5,7 +5,7 @@ const port = mode === 'owner' ? 5186 : mode === 'auth' ? 5187 : 4183
 const baseURL = 'http://127.0.0.1:' + port + '/self-website/'
 export default defineConfig({
   testDir: 'tests', workers: 1,
-  testMatch: mode==='auth'?['**/auth.spec.ts','**/workflow.spec.ts']:mode?'**/owner.spec.ts':'**/public.spec.ts',
+  testMatch: mode==='auth'?['**/auth.spec.ts','**/workflow.spec.ts']:mode?['**/owner.spec.ts','**/pet.owner.spec.ts']:'**/public.spec.ts',
   use: { baseURL, channel: process.platform === 'win32' ? 'msedge' : undefined,
     viewport: { width: 1366, height: 768 }, serviceWorkers: 'block' },
   webServer: {

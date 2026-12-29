@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { productionConfig } from './scripts/production.ts'
+import { petFiles } from './scripts/pet-files.ts'
 import { base } from './shared/target.ts'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -17,6 +18,8 @@ export default defineConfig(({ command, mode, isPreview }) => {
     base, root: 'src', publicDir: false, envDir: false as const,
     cacheDir: 'node_modules/.vite-' + mode + (process.env.P2_MODE==='owner' ? '-test' : ''),
     define: {
+      __DEFECT_PET__: 'true',
+      __HYPERBEAM__: 'true',
       __AUTH_CONFIG__: JSON.stringify(config),
     },
     // Vite 从 root（src）解析服务目录，保持 .local、管理文档与旧页在范围之外。
@@ -38,7 +41,11 @@ export default defineConfig(({ command, mode, isPreview }) => {
         })
       },
       buildStart() {
-        if (command === 'build') this.emitFile({ type: 'asset', fileName, source: read() })
+        if (!build) return
+        this.emitFile({ type: 'asset', fileName, source: read() })
+        for (const name of petFiles.keys()) {
+          this.emitFile({type:'asset',fileName:name,source:readFileSync('src/'+name)})
+        }
       },
     }],
   }

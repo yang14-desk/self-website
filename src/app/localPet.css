@@ -1,0 +1,55 @@
+/* 仅占用导航与页脚间原有的弹性留白，抽屉收起时没有高度。 */
+.local-pet {
+  container-type:inline-size;
+  flex: 1 1 0;
+  min-height: 0;
+  position: relative;
+}
+.local-pet .pet-actor {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  /* 透明画布高 280，待机动作的可见区域高 265，目标为 120px。 */
+  touch-action: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+  aspect-ratio: 232 / 280;
+  border-radius: 10px;
+}
+.local-pet .pet-actor::before {
+  content: "";
+  position: absolute;
+  inset: 92% 0 -3%;
+  background: radial-gradient(ellipse, #32291733, transparent 68%);
+  z-index: -1;
+}
+.local-pet .pet-actor[aria-disabled=true] { cursor: default }
+.local-pet .pet-actor[data-beam=charging] { cursor:crosshair }
+.pet-hyperbeam {
+  position:fixed; inset:0; width:100%; height:100%;
+  z-index:20; pointer-events:none;
+}
+.local-pet :is(img,video,span) { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none }
+.local-pet canvas[data-motion] { height:100%; pointer-events:none }
+.local-pet [data-motion] {
+  position:absolute; left:50%; bottom:0; transform:translateX(-50%);
+  width:auto; max-width:100cqw; object-position:center bottom;
+}
+.local-pet .pet-actor:has([data-motion])::before { display:none }
+.local-pet .pet-play {
+  position:absolute; right:0; bottom:0; background:#fff; border:1px solid #dde4ed;
+  color:#466386; border-radius:50%; padding:6px; opacity:0;
+}
+.local-pet:is(:hover,:focus-within) .pet-play { opacity:1 }
+@media(hover:none) { .local-pet .pet-play { opacity:1 } }
+@media(prefers-reduced-motion:no-preference) {
+  :is(.local-pet,.pet-stage) [data-response="attack"] { animation:pet-step .43s ease-out }
+  :is(.local-pet,.pet-stage) [data-response="cast"] { animation:pet-glow .85s ease-out }
+  :is(.local-pet,.pet-stage) [data-response="hurt"] { animation:pet-shake .36s ease-out }
+  :is(.local-pet,.pet-stage) [data-response="relax"] { animation:pet-look .65s ease-out }
+}
+@keyframes pet-step { 45% { translate:8px -4px } }
+@keyframes pet-glow { 45% { translate:0 -5px; filter:drop-shadow(0 0 7px #29bacb) } }
+@keyframes pet-shake { 25%,75% { translate:-4px 0 } 50% { translate:4px 0 } }
+@keyframes pet-look { 55% { rotate:4deg } }

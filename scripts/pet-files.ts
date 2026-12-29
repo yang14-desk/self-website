@@ -1,0 +1,28 @@
+// 只发布已核对的角色帧与特效贴图，原始素材及用户文件不入包。
+export const petFiles = new Map(Object.entries({
+  "local-pet/defect/idle.png": "16f439fc0978f35bf9f49b77da3b609cf33510377364d623d22386b456705f2b",
+  "local-pet/defect/idle.webp": "b3002cb1e355dc7e644d152fc2c436a862697d44332d111a686d0ab336f613a5",
+  "local-pet/defect/relax.png": "ffc8cb776d78954f9e4959b14fb33bc38affb8758c6a54f37102cf3174cd1742",
+  "local-pet/defect/relax.webp": "9dd3f484869f67e25f6f1dcb89847a2bc249a51e43e3253d582930007eddc470",
+  "local-pet/defect/attack.png": "3c5f00e7518d6ebadbb9daac416bea87baa7c248181fb25f5e289f00464033cf",
+  "local-pet/defect/attack.webp": "ffcdf4cba6d5ef9f9a22c2adbac9995ea64ffac286d1c05a124983fe889f3bdc",
+  "local-pet/defect/cast.png": "97807ce9511d536b374eae006e93ad6bf5975d707ff69611860b558c15c71b06",
+  "local-pet/defect/cast.webp": "f5fda452523503eb6217b7df08a8e880fc0fd1b00b107241ec701f791b027152",
+  "local-pet/defect/hurt.png": "77ecce85e82994b15e611765ea359ed9d9326e86e811e39a360cbc625bc82c0b",
+  "local-pet/defect/hurt.webp": "8bec1817400efc3ef988f79dbd3eb763b8069766993451e7c47f8e24b7102418",
+  "local-pet/defect/tired.png": "16f439fc0978f35bf9f49b77da3b609cf33510377364d623d22386b456705f2b",
+  "local-pet/defect/tired.webp": "eee88279d018981efb21094234903aecd4dc97d5d9b58a3549617a6b1a1abbeb",
+  "local-pet/defect/focus.png": "15f088067b730976503d7e67189c7a20ee8213829de2daee9676d30ae6921e2e",
+  "local-pet/defect/focus.webp": "8d45e82de89be46b89415f308ceaa648ab5f5a90f6575f69065a81e3e3704c68",
+  "local-pet/defect/rest.png": "7a11a94f99531ede00419bfd3067837f236b12f75d86ac958a05ada2593a74c3",
+  "local-pet/defect/rest.webp": "128907940288fc78ae0f7cc9bfa0edae698d5133f2936bf43605416ac6e72e36",
+  "local-pet/hyperbeam/core.png": "fed678006921ce848ebd1269a4a5fcf9332d7e92537ac4bcb02975cd4b373c67",
+  "local-pet/hyperbeam/windup.png": "79e1aafd64a13a505b4cc7fb47e4645b4fad5bd117857289a6a7c2eaa64c1995",
+  "local-pet/hyperbeam/line.png": "8e2237444483fe3bcad6cb20a149c30c88c63784046cfa77aace2ce247848e64",
+  "local-pet/hyperbeam/overlay.png": "63f25f9f854861d75789231facd800a1dd5710a25a084138f033584266256238",
+  "local-pet/hyperbeam/flare.png": "51b5a552e20e0276272b4b0e81cd102971065246ae1bd27ff753dea98cf7f023",
+  "local-pet/hyperbeam/impact.png": "5d663adfe2b1c33f5465a92fad85574c1bf51321872d0171b6b711c21b78093d",
+  "local-pet/hyperbeam/glow.png": "57f1fdee87c6caa4e6544670bdd5ef11f1392103169c7134ebd5ed40e1c92fe9",
+  "local-pet/hyperbeam/speck.png": "70bba94f3f64172f880d9b5aee6e37402924dd29d46d13e24f4d90127b266270",
+  "local-pet/hyperbeam/spikes.png": "c004430677a73a0cd5cfb6313387afd3ce4fd1814a51b60b1ae2b97c61fdbccf"
+}))
