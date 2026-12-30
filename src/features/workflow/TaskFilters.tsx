@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useState,type ReactNode} from 'react'
 import {SlidersHorizontal,ArrowDownWideNarrow} from 'lucide-react'
 import {defaults,type Filters} from './board'
 import {priorities,type Snapshot} from './model'
@@ -7,8 +7,8 @@ export function Projects({data,active=false}:{data:Snapshot,active?:boolean}) {
   return data.projects.filter(p=>!active||!p.fields.archived_at).map(p=>
     <option key={p.id} value={p.id}>{p.fields.name}{p.fields.archived_at?'（已归档）':''}</option>)
 }
-export function TaskFilters({data,history,value,change}:{
-  data:Snapshot,history:boolean,value:Filters,change:(patch:Partial<Filters>)=>void
+export function TaskFilters({data,history,value,change,children}:{
+  data:Snapshot,history:boolean,value:Filters,change:(patch:Partial<Filters>)=>void,children?:ReactNode
 }) {
   const advanced=Number(!!value.kind)+Number(!!value.period)
   const [more,setMore]=useState(!!advanced)
@@ -23,6 +23,7 @@ export function TaskFilters({data,history,value,change}:{
     </select>
     <button aria-expanded={more} onClick={()=>setMore(!more)}><SlidersHorizontal size={15}/>更多筛选{advanced?' · '+advanced:''}</button>
     <button className="reset" onClick={()=>{change(defaults);setMore(false)}}>清除筛选</button>
+    {children}
     <label className="board-sort"><ArrowDownWideNarrow size={16}/>
       <select aria-label="组内排序" {...bind('sort')}>
         <option value="">{history?'完成时间':'智能排序'}</option>

@@ -5,6 +5,8 @@ import {Editor,type EditorHandle,type Patch,type RecordRow,type Selection} from 
 import {TaskQuick} from './TaskQuick'
 import {TaskRow} from './TaskRow'
 import {TaskFilters} from './TaskFilters'
+import {ListChecks} from 'lucide-react'
+import {TaskBatch,useTaskBatch} from './TaskBatch'
 import {toggleTask} from './toggle'
 import type {Task} from './model'
 import type {LeaveGuard,LeaveRef} from './LeavePrompt'
@@ -25,6 +27,8 @@ export function TaskBoard({flow,view,session,guard}:Props) {
   useLayoutEffect(()=>()=>cancelAnimationFrame(focusRequest.current),[])
   const {data,today,zone}=flow
   const list=useMemo(()=>board(data,view,today,zone,filters),[data,view,today,zone,filters])
+  const visible=useMemo(()=>list.groups.flatMap(g=>folded[g.key]?[]:g.rows),[list,folded])
+  const batch=useTaskBatch(flow,visible)
   const history=view==='#/tasks/done'
   const docked=wide&&!!selection&&!selection.immediate
   useLayoutEffect(()=>{
@@ -34,6 +38,7 @@ export function TaskBoard({flow,view,session,guard}:Props) {
   },[])
   useLayoutEffect(()=>{
     guard.current=resume=>{
+      if(batch.busy) return true
       if(editor.current){
         editor.current.leave(()=>setTimeout(resume))
         return true
@@ -41,8 +46,9 @@ export function TaskBoard({flow,view,session,guard}:Props) {
       return quick.current?.(resume)??false
     }
     return ()=>{guard.current=null}
-  },[guard])
+  },[guard,batch.busy])
   function change(patch:Partial<Filters>) {
+    if(batch.busy) return
     session[view]={...filters,...patch}
     setFilters(session[view])
     notify(undefined)
@@ -75,6 +81,12 @@ export function TaskBoard({flow,view,session,guard}:Props) {
   function switchTo(run:(saved?:RecordRow|null)=>void) {
     if(editor.current) editor.current.leave(run)
     else run()
+  }
+  function enterBatch(){
+    switchTo(()=>{
+      const start=()=>{notify(undefined);batch.choose([])}
+      if(!quick.current?.(start)) start()
+    })
   }
   function open(next:Selection){
     if(selection?.row.id===next.row.id) {
@@ -114,17 +126,20 @@ export function TaskBoard({flow,view,session,guard}:Props) {
     search={{query:filters.query,change:query=>change({query}),label:'搜索任务',placeholder:'搜索标题、备注或课题'}}>
     <div className={'board-body'+(docked?' split':'')}>
       <BoardPanel name={views[view]}>
-        {!history&&<TaskQuick flow={flow} ref={quick} view={view} project={filters.project}
+        {!history&&!batch.active&&<TaskQuick flow={flow} ref={quick} view={view} project={filters.project}
           locked={!!selection&&!selection.row.version&&!selection.copy} open={open} synced={synced}/>}
-        <TaskFilters data={data} history={history} value={filters} change={change}/>
+        <TaskFilters data={data} history={history} value={filters} change={change}>
+          {!batch.active&&<button className="batch-start" onClick={enterBatch}><ListChecks size={16}/>批量管理</button>}
+        </TaskFilters>
+        {batch.active&&<TaskBatch batch={batch}/>}
         <div className="board-notice" aria-live="polite">
           {notice&&<>已同步{hidden&&<>
             ，任务已在「{destination}」列表中，当前未显示。<button onClick={()=>open({row:updated})}>查看任务</button>
           </>}</>}
         </div>
         {list.groups.map(({key,rows})=><BoardGroup key={key} name={key} count={rows.length}
-          collapsed={folded[key]} toggle={()=>fold({...folded,[key]:!folded[key]})}>
-          {rows.map(task=><TaskRow key={task.id} task={task} flow={flow}
+          collapsed={folded[key]} toggle={()=>!batch.busy&&fold({...folded,[key]:!folded[key]})}>
+          {rows.map(task=><TaskRow key={task.id} task={task} flow={flow} batch={batch.row(task)}
             selected={selection?.row.id===task.id} open={()=>open({row:task})}
             toggle={()=>operate(task,'toggle')} remove={()=>operate(task,'remove')} copy={()=>operate(task,'copy')}
             change={(fields,single)=>patch(task,fields,single)}/>)}

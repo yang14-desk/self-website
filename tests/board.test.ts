@@ -1,8 +1,43 @@
 import {expect,test} from 'vitest'
 import {board,defaults,duplicate,initialTask,type View,type Filters} from '../src/features/workflow/board'
 import {empty,fresh,newTask,type Task} from '../src/features/workflow/model'
+import {planBatch} from '../src/features/workflow/batchActions'
 
 const d='2026-12-30'
+test('批量计划日和优先级只改本次，跳过历史和无效日期，普通任务保留截止日',()=>{
+  const series=task('甲',d,d,{series_id:'s',repeat_rule:{anchor:d,unit:'day',every:1,days:[],copy:false,end:null}})
+  const past=task('乙',d,d,{...series.fields,completed_at:d})
+  const plain=task('丙',d,d)
+  const flow={today:d,data:empty}
+  const rows=[series,past,plain]
+  const priority=planBatch(rows,{kind:'priority',value:'low'},flow)
+  expect(priority.changes.map(c=>c.action)).toEqual(['one',undefined])
+  expect(priority.message).toContain('历史只读')
+  const late=planBatch(rows,{kind:'plan',value:'2027-01-01'},flow)
+  expect(late.changes.map(c=>c.row.id)).toEqual(['丙'])
+  expect(late.changes[0].row.fields.due_on).toBe(d)
+  expect(late.message).toContain('截止日保持不变')
+  const clear=planBatch(rows,{kind:'plan',value:null},flow)
+  expect(clear.changes[0].action).toBe('one')
+  expect(clear.changes[0].row.fields.planned_on).toBeNull()
+  expect(series.fields.planned_on).toBe(d)
+})
+
+test('批量完成保留步骤，恢复仅撤回未动的后续项，删除提醒停止重复',()=>{
+  const past=task('甲',d,null,{series_id:'s',completed_at:d})
+  const active=task('乙',d,null,{previous_id:'甲',series_id:'s',steps:[{id:'a',title:'步骤',completed_at:null}]})
+  active.version=1
+  const flow={today:d,data:{...empty,tasks:[past,active]}}
+  const finish=planBatch(flow.data.tasks,{kind:'complete'},flow)
+  expect(finish.changes.map(c=>c.action)).toEqual(['complete'])
+  expect(finish.message).toContain('未完成步骤')
+  expect(planBatch([past],{kind:'restore'},flow).changes[0].action).toBe('restore')
+  active.version++
+  expect(planBatch([past],{kind:'restore'},flow).changes[0].action).toBe('detach')
+  const removal=planBatch(flow.data.tasks,{kind:'delete'},flow)
+  expect(removal.changes.map(c=>c.action)).toEqual(['delete','delete'])
+  expect(removal.message).toContain('停止 1 项重复任务')
+})
 function task(id:string,planned:string|null=null,due:string|null=null,extra:Partial<Task['fields']>={}) {
   const t=newTask(planned)
   return {...t,id,fields:{...t.fields,title:id,due_on:due,...extra}}

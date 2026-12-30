@@ -43,7 +43,7 @@ export async function isolated() {
           'insert into '+path+' ('+keys.join(',')+') values ('+keys.map((_,i)=>'$'+(i+1)).join(',')+') returning to_jsonb('+path+') as result',
           rpc?[body.target,body.row_id,body.expected,body.changes&&JSON.stringify(body.changes)]:Object.values(body))
         control.lastWrite=Date.now()
-        if(path==='tasks'&&control.dropTask) {control.dropTask=false;return route.abort()}
+        if((body.target??path)==='tasks'&&control.dropTask) {control.dropTask=false;return route.abort()}
         if ((body.target??path)==='notes') { control.noteWrites++; await control.holdNote; if(control.dropNote) {control.dropNote=false;return route.abort()} }
         return send(rows[0].result)
       }
