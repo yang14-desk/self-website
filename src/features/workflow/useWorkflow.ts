@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { empty, workDay, type Row } from './model'
 import type { NotePatch, Repository } from './repository'
 
-export function useWorkflow(repo:Repository,zone:string,session:AbortSignal) {
+export function useWorkflow(repo:Repository,zone:string,session:AbortSignal,onCreate?:(row:Row,day:string)=>void) {
   const [data,setData]=useState(empty)
   const [status,setStatus]=useState<'loading'|'ready'|'failed'>('loading')
   const [loaded,setLoaded]=useState(false)
@@ -65,6 +65,7 @@ export function useWorkflow(repo:Repository,zone:string,session:AbortSignal) {
       const signal=AbortSignal.any([session,AbortSignal.timeout(12000)])
       const result=await repo.write(row,remove,signal,command,patch)
       signal.throwIfAborted()
+      if(!remove && !row.version && result.status==='saved')onCreate?.(result.row,workDay(zone))
       if(result.status==='saved' && result.row.table==='tasks' && result.row.fields.completed_at &&
         !data.tasks.find(task=>task.id===row.id)?.fields.completed_at) {
         setCompletionCount(n=>n+1)

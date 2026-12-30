@@ -8,7 +8,8 @@ import { advance, displayTime, initial, remaining, type Action, type Durations, 
 const primary={ready:'start',paused:'resume',running:'pause'} as const
 const labels={ready:'开始',paused:'继续',running:'暂停'}
 
-export function useFocus(scope:string, minutes:Durations|undefined, signal:AbortSignal) {
+export type RoundCommit=(before:Round,after:Round)=>void
+export function useFocus(scope:string, minutes:Durations|undefined, signal:AbortSignal, onCommit?:RoundCommit) {
   const key=scope
   const [loaded,ready]=useState(false)
   const [round,setRound]=useState<Round>(initial)
@@ -17,17 +18,19 @@ export function useFocus(scope:string, minutes:Durations|undefined, signal:Abort
   const act=useCallback(async (action:Action)=>{
     if (signal.aborted) return
     try {
-      let finished='',changed=false
+      let finished='',changed=false,previous:Round|undefined
       const next=await updateLocal<Round>('timers',key,stored=>{
         const current=stored??initial
         const result=advance(current,minutes??{focus:25,rest:5},action,Date.now())
         if (current===result) return stored
+        previous=current
         changed=true
         if (current.state==='running' && current.phase!==result.phase) finished=phaseNames[current.phase]
         return result===initial?undefined:result
       },signal)
       if (signal.aborted) return
       if (changed) {
+        if(previous&&next)onCommit?.(previous,next)
         notify(finished?finished+'结束了，下一轮请手动开始。':'')
         const channel=new BroadcastChannel(key+':timer')
         channel.postMessage('check')
@@ -37,7 +40,7 @@ export function useFocus(scope:string, minutes:Durations|undefined, signal:Abort
       ready(true)
       fail(false)
     } catch { if (!signal.aborted) fail(true) }
-  },[key,minutes?.focus,minutes?.rest,signal])
+  },[key,minutes?.focus,minutes?.rest,signal,onCommit])
   useEffect(()=>{
     const check=()=>void act('check')
     const channel=new BroadcastChannel(key+':timer')

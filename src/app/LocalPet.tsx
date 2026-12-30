@@ -5,23 +5,30 @@ import { usePetPress } from './pet/usePetPress'
 import { Hyperbeam } from './pet/Hyperbeam'
 import { BeamCast } from './pet/BeamCast'
 import { PetMedia } from './pet/Media'
+import { OrbStrip, type useOrbRack } from './pet/OrbRack'
+import { orbLayout } from './pet/orbs'
 import './localPet.css'
 
-type Props={profile:Profile,phase:Phase,completed:number}
+type Props={profile:Profile,phase:Phase,completed:number,rack?:ReturnType<typeof useOrbRack>['change']}
 
-export function LocalPet({profile,phase,completed}:Props) {
+export function LocalPet({profile,phase,completed,rack}:Props) {
   const slot=useRef<HTMLDivElement>(null)
-  const [room,setRoom]=useState(false)
+  const [{width,height},setRoom]=useState({width:0,height:0})
   const [visible,setVisible]=useState(!document.hidden)
   const [playing,setPlaying]=useState(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches)
   useEffect(()=>{
-    const observer=new ResizeObserver(([entry])=>setRoom(entry.contentRect.height>=76))
+    const observer=new ResizeObserver(([entry])=>setRoom(entry.contentRect))
     observer.observe(slot.current!)
     const visibility=()=>setVisible(!document.hidden)
     document.addEventListener('visibilitychange',visibility)
     return ()=>{observer.disconnect();document.removeEventListener('visibilitychange',visibility)}
   },[])
-  return <div ref={slot} className="local-pet">
+  const room=height>=76
+  const arc=rack&&orbLayout(rack.next.slots,width,height,profile.size)
+  return <div ref={slot} className="local-pet" style={{'--actor-height':arc?arc.actor+'px':undefined} as React.CSSProperties}>
+    {rack&&arc&&room&&visible&&<div className="orb-dock">
+      <OrbStrip key={rack.next.slots} change={rack} arc={arc} still={!playing}/>
+    </div>}
     {room && visible && <Companion profile={profile} phase={phase} completed={completed}
       playing={playing} toggle={()=>setPlaying(v=>!v)}/>}
   </div>
@@ -98,7 +105,7 @@ function Companion({profile,phase,completed,playing,toggle}:Props & {playing:boo
     {pulse && !customShot && <Hyperbeam pulse={pulse} aim={aim}/>}
     <button type="button" className="pet-actor" data-action={playing?action:'still'}
       data-beam={pulse?(pulse.released===undefined?'charging':'firing'):undefined}
-      style={{height:'min(calc(100% - 8px), '+profile.size*280/265+'px)'}}
+      style={{height:'var(--actor-height, min(calc(100% - 8px), '+profile.size*280/265+'px))'}}
       aria-label="触发桌宠动作" aria-disabled={!enabled}
       aria-description={hasBeam && enabled?'长按或按住空格蓄力，松开发射超能光束，按 Esc 取消':undefined}
       title={pulse?undefined:!playing?'已切换到静态':enabled?'单击攻击 · 双击施法 · 三击受击 · 直接拖动'+(hasBeam?' · 长按蓄力，松开发射':''):actions[action][0]}

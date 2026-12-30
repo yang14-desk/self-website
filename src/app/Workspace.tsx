@@ -22,6 +22,8 @@ import { ownerRoute, taskViews } from './routes'
 import { useCatalog } from './useCatalog'
 import { LocalPet } from './LocalPet'
 import { PetSettings, usePetProfile } from './pet/PetSettings'
+import { OrbSettings, useOrbRack } from './pet/OrbRack'
+import { createdOrb } from './pet/orbs'
 import './workspace.css'
 import '../features/workflow/notes.css'
 
@@ -55,8 +57,9 @@ export default function Workspace({repo,signal,modified,label,exit,account,zone,
   const model=useDrafts(scope,signal,publisher)
   const [leaving,ask]=useState(false)
   const [review,reviewing]=useState(false)
-  const clock=useFocus(timerKey??scope,settings?.current,signal)
-  const flow=useWorkflow(repo,zone??'UTC',signal)
+  const rack=useOrbRack(scope,signal)
+  const clock=useFocus(timerKey??scope,settings?.current,signal,rack.clock)
+  const flow=useWorkflow(repo,zone??'UTC',signal,(row,day)=>rack.add(createdOrb(row,day)))
   const pet=usePetProfile(scope)
   // 待跳转目标只在这次登录内传递。离开被取消时也要消费，避免下次误选。
   const requestedNote=useRef<string|undefined>(undefined)
@@ -132,7 +135,7 @@ export default function Workspace({repo,signal,modified,label,exit,account,zone,
         <MineEntry key={scope} reminder={clock.reminder} role="owner" route={route} menu={menu}/>
         <a href="#/account" aria-current={route==='#/account'?'page':undefined}><CircleUserRound/>账号</a>
       </nav>
-      {pet.draft.show && <LocalPet profile={pet.draft} completed={flow.completionCount}
+      {pet.draft.show && <LocalPet profile={pet.draft} completed={flow.completionCount} rack={rack.change}
         phase={clock.round.state==='running'?clock.round.phase:null}/>}
       <footer><p>{label ?? '站主已登录'}</p><button disabled={model.busy} onClick={requestExit}><LogOut/>退出</button></footer>
     </aside>
@@ -150,7 +153,7 @@ export default function Workspace({repo,signal,modified,label,exit,account,zone,
       </div>}
       {route==='#/account' && <div className="owner-account">
         {account}
-        <PetSettings model={pet}/>
+        <PetSettings model={pet} extra={<OrbSettings model={rack}/>}/>
       </div>}
       {route==='#/focus' && <div className="research"><Focus clock={clock} settings={settings} retry={retryPreferences}/></div>}
     </main>

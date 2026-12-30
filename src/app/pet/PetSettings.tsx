@@ -65,7 +65,7 @@ export function usePetProfile(scope:string) {
   return {draft,saved,dirty,busy,notice,error,save,change,importFile}
 }
 
-export function PetSettings({model}:{model:ReturnType<typeof usePetProfile>}) {
+export function PetSettings({model,extra}:{model:ReturnType<typeof usePetProfile>,extra?:React.ReactNode}) {
   const {draft,saved,dirty,busy,notice,error,change,save,importFile}=model
   const [action,select]=useState<Material>('idle')
   const [iteration,replay]=useState(0)
@@ -106,6 +106,7 @@ export function PetSettings({model}:{model:ReturnType<typeof usePetProfile>}) {
       </div>
     </div>
     {error && <p className="pet-error" role="alert">{error}</p>}
+    {extra}
     <div className="pet-columns">
       <div className="pet-card pet-overview">
         <div className="pet-stage">
@@ -169,6 +170,6 @@ export function PetSettings({model}:{model:ReturnType<typeof usePetProfile>}) {
         </p>
       </div>
     </div>
-    <p className="pet-credit">更改即时试用，保存后仅保留在此浏览器。清除此站点的数据会移除自定义素材。故障机器人与超能光束出自《Slay the Spire 2》。</p>
+    <p className="pet-credit">更改即时试用，保存后仅保留在此浏览器。清除此站点的数据会移除自定义素材和球位记录。故障机器人、能量球与超能光束出自《Slay the Spire 2》。</p>
   </div>
 }
