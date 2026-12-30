@@ -1,6 +1,10 @@
-.workspace { --side:208px; --muted:#61728b; font-size:14px }
-body:has(.workspace) { padding-left:208px }
+.workspace { --muted:#61728b; font-size:14px }
+body:has(.workspace) { --side:clamp(232px,100vw - 1148px,256px); padding-left:var(--side) }
 .workspace main { max-width:1600px; padding:26px clamp(20px,2vw,36px) 52px }
+/* 首页两栏各需 536px 才能并排显示今日任务与日历，另留 20px 栏间距。 */
+@media(min-width:1151px) {
+  .workspace main.desk { padding-inline:clamp(12px,50% - 546px,min(2vw,36px)) }
+}
 .desk { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px }
 .workspace section + section { margin-top:20px }
 .desk .hero,.today { padding:21px 20px 27px; border-radius:16px }
@@ -65,7 +69,7 @@ body:has(.workspace) { padding-left:208px }
 .settings button { padding:9px 16px; background:var(--blue); color:white; border-radius:8px; margin:4px 8px 4px 0 }
 .settings button:hover { background:#28599e }
 @media(max-width:1150px) {
-  body:has(.workspace) { padding:0 }
+  body:has(.workspace) { --side:min(256px,100vw - 48px); padding:0 }
   .workspace aside:not(.open) { display:none }
   .workspace header { display:flex; justify-content:space-between; padding:15px 22px 0; align-items:center }
   .workspace .close { display:block }

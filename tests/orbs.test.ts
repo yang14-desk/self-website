@@ -1,9 +1,15 @@
 import { describe,expect,it } from 'vitest'
-import { clockOrb,createdOrb,enqueue,initialRack,kinds,orbLayout,resizeRack,type Rack } from '../src/app/pet/orbs'
+import { clockOrb,createdOrb,enqueue,evokeScale,initialRack,kinds,orbLayout,resizeRack,type Rack } from '../src/app/pet/orbs'
 import { advance,initial,type Round } from '../src/features/focus/clock'
 import { fresh,newTask,workDay } from '../src/features/workflow/model'
 
 describe('能量球队列',()=>{
+  it('三档桌宠尺寸及所有容量下，最大激发帧也完整落在球位层内',()=>{
+    for(const size of [96,120,144])for(const w of [178,223,247,300])for(let slots=1;slots<=7;slots++){
+      const {points,diameter}=orbLayout(slots,w,330,size)
+      for(const p of points)expect(Math.abs(p.x)+diameter*evokeScale/2).toBeLessThan(w/2)
+    }
+  })
   it('球位沿头顶单弧从右向左展开，在侧栏和试放区内对称且不相交',()=>{
     for(const [w,h] of [[178,86],[178,154],[178,270],[300,222]])for(let n=1;n<=7;n++){
       const {points,diameter,actor}=orbLayout(n,w,h,126)

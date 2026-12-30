@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useRef,useState} from 'react'
 import type {RoundCommit} from '../../features/focus/Focus'
-import {clockOrb,enqueue,initialRack,kinds,maxSlots,orbLayout,orbNames,resizeRack,type Orb,type Rack} from './orbs'
+import {clockOrb,enqueue,evokeScale,initialRack,kinds,maxSlots,orbLayout,orbNames,resizeRack,type Orb,type Rack} from './orbs'
 import {PetMedia} from './Media'
 import './orbs.css'
 
@@ -112,6 +112,7 @@ export function OrbStrip({change,arc,still=false}:{change:Change,arc:ReturnType<
   const staticOnly=still||matchMedia('(prefers-reduced-motion: reduce)').matches
   const {points,diameter}=arc
   return <div className="orb-strip" data-order={balls.join(',')} data-step={step}
+    style={{'--evoke-size':evokeScale*100+'%'} as React.CSSProperties}
     role="img" aria-label={'能量球 '+balls.length+'/'+next.slots+' 按激发顺序 '+balls.map(b=>orbNames[b]).join('、')}>
     {points.map(({x,y},i)=>{
       const kind=balls[i],out=step==='out'&&i===0,arriving=step==='in'&&i===balls.length-1

@@ -24,9 +24,11 @@ export function LocalPet({profile,phase,completed,rack}:Props) {
     return ()=>{observer.disconnect();document.removeEventListener('visibilitychange',visibility)}
   },[])
   const room=height>=76
-  const arc=rack&&orbLayout(rack.next.slots,width,height,profile.size)
+  // 借用侧栏两边的部分内边距，保留 4px 安全距离，不改变角色的定位区域。
+  const bleed=10
+  const arc=rack&&orbLayout(rack.next.slots,width+2*bleed,height,profile.size)
   return <div ref={slot} className="local-pet" style={{'--actor-height':arc?arc.actor+'px':undefined} as React.CSSProperties}>
-    {rack&&arc&&room&&visible&&<div className="orb-dock">
+    {rack&&arc&&room&&visible&&<div className="orb-dock" style={{insetInline:-bleed}}>
       <OrbStrip key={rack.next.slots} change={rack} arc={arc} still={!playing}/>
     </div>}
     {room && visible && <Companion profile={profile} phase={phase} completed={completed}

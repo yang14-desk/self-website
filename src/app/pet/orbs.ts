@@ -5,6 +5,7 @@ export const orbNames={lightning:'闪电',frost:'冰霜',dark:'黑暗',plasma:'�
 export type Orb=keyof typeof orbNames
 export const kinds=Object.keys(orbNames) as Orb[]
 export const maxSlots=7
+export const evokeScale=3.35
 export type Rack={slots:number,balls:Orb[],revision:number}
 export const initialRack:Rack={slots:3,balls:[],revision:0}
 
@@ -14,13 +15,16 @@ export function orbLayout(slots:number,width:number,height:number,size:number) {
   const radius=.86+Math.max(0,slots-3)*.035
   const body=Math.min(size,height/(.72+radius),width/1.48)
   const ry=body*radius
-  const rx=Math.min(ry,(width/2-body*.11)/Math.sin(halfAngle))
+  // 固定按最大激发帧留边，避免放大贴图越界或在激发时临时重排。
+  const nominal=body*.18
+  const reach=Math.max(0,width/2-nominal*evokeScale/2-2)
+  const rx=Math.min(ry,reach/Math.sin(halfAngle))
   const points=Array.from({length:slots},(_,i)=>{
     const a=slots===1?0:halfAngle*(1-2*i/(slots-1))
     return {x:rx*Math.sin(a),y:body*.58+ry*Math.cos(a)}
   })
   const spacing=slots>1?2*rx*Math.sin(halfAngle/(slots-1)):body
-  return {points,actor:body*280/265,diameter:Math.min(body*.18,spacing*.79)}
+  return {points,actor:body*280/265,diameter:Math.min(nominal,spacing*.79)}
 }
 
 export function createdOrb(row:Row,today:string):Orb|undefined {

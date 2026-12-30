@@ -30,7 +30,12 @@ test('P25 满槽激发与补位不引入横向滚动或移动桌宠和页脚',as
     const start=performance.now()
     do{
       const step=strip.getAttribute('data-step')
-      frames.push({step,excess:side.scrollWidth-side.clientWidth,
+      const area=strip.getBoundingClientRect()
+      const clipped=Array.from(strip.querySelectorAll('img')).some(img=>{
+        const box=img.getBoundingClientRect()
+        return box.left<area.left||box.right>area.right
+      })
+      frames.push({step,clipped,excess:side.scrollWidth-side.clientWidth,
         pet:pet.getBoundingClientRect().bottom,footer:footer.getBoundingClientRect().top})
       if(step==='rest'&&frames.some(f=>f.step==='out'))break
       await new Promise(requestAnimationFrame)
@@ -40,7 +45,7 @@ test('P25 满槽激发与补位不引入横向滚动或移动桌宠和页脚',as
   await create(4)
   const frames=await sampling
   expect(frames.map(f=>f.step).filter((s,i)=>s!==frames[i-1]?.step)).toEqual(['rest','out','in','rest'])
-  expect(frames.filter(f=>f.excess!==0||f.pet!==frames[0].pet||f.footer!==frames[0].footer)).toEqual([])
+  expect(frames.filter(f=>f.clipped||f.excess!==0||f.pet!==frames[0].pet||f.footer!==frames[0].footer)).toEqual([])
   await page.setViewportSize({width:1280,height:450})
   await expect.poll(()=>page.locator('aside').evaluate(side=>{
     side.scrollTop=side.scrollHeight
