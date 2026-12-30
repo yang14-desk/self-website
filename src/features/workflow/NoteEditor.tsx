@@ -1,7 +1,7 @@
-import {useEffect,useLayoutEffect,useRef,useState} from 'react'
+import {useLayoutEffect,useRef,useState} from 'react'
 import {LinkSummary,projectName} from './NoteLinks'
 import type {Row} from './model'
-import {ListPlus,ChevronLeft,Cloud,CloudCheck,Copy,Ellipsis,Pin,Trash2,Undo2,X} from 'lucide-react'
+import {ListPlus,ChevronLeft,Cloud,CloudCheck,Copy,Pin,Trash2,Undo2,X} from 'lucide-react'
 import {joinNote,noteLength,noteTime,splitNote} from './noteModel'
 import type {NoteState} from './useNote'
 
@@ -53,28 +53,6 @@ export function NoteFeedback({note:n,projects=[]}:{note:NoteState,projects?:Row<
 }
 
 function Tools({note:n,back}:{note:NoteState,back:()=>void}) {
-  const [menu,toggle]=useState(false)
-  const popup=useRef<HTMLDivElement>(null)
-  const trigger=useRef<HTMLButtonElement>(null)
-  useEffect(()=>{
-    if(!menu) return
-    function outside(e:Event) {if(!popup.current?.contains(e.target as Node)) toggle(false)}
-    function escape(e:KeyboardEvent) {
-      if(e.key==='Escape'&&!e.isComposing) {
-        e.stopPropagation()
-        toggle(false)
-        trigger.current?.focus()
-      }
-    }
-    document.addEventListener('pointerdown',outside)
-    document.addEventListener('focusin',outside)
-    document.addEventListener('keydown',escape,true)
-    return ()=>{
-      document.removeEventListener('pointerdown',outside)
-      document.removeEventListener('focusin',outside)
-      document.removeEventListener('keydown',escape,true)
-    }
-  },[menu])
   async function copy() {
     try {
       await navigator.clipboard.writeText(n.text)
@@ -93,12 +71,8 @@ function Tools({note:n,back}:{note:NoteState,back:()=>void}) {
     <button aria-label={name} title={name} disabled={disabled} aria-pressed={pinned} onClick={n.pin}>
       <Pin fill={pinned?'currentColor':'none'}/></button>
     <button aria-label="复制全文" title="复制全文" onClick={copy}><Copy/></button>
-    {n.base.version>0&&<div ref={popup} className="note-menu">
-      <button ref={trigger} aria-label="更多" title="更多" aria-expanded={menu}
-        onClick={()=>toggle(!menu)}><Ellipsis/></button>
-      {menu&&<button className="note-remove" disabled={disabled||n.undo.pending} onClick={()=>{toggle(false);n.erase()}}>
-        <Trash2/>删除便签</button>}
-    </div>}
+    {n.base.version>0&&<button className="note-remove" aria-label="删除便签" title="删除便签"
+      disabled={disabled||n.undo.pending} onClick={n.erase}><Trash2/></button>}
   </div>
 }
 
