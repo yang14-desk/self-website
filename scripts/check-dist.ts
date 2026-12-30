@@ -39,7 +39,7 @@ for (const entry of readdirSync('dist', { recursive: true, withFileTypes: true }
     throw Error('产物中发现敏感特征')
   }
 }
-if(remaining.size || !js.includes('桌宠设置') || !js.includes('超能光束')) throw Error('桌宠素材或设置缺失')
+if(remaining.size || !js.includes('桌宠设置') || !js.includes('超能光束') || !js.includes('能量球设置')) throw Error('桌宠素材或设置缺失')
 const load = (file: string) => JSON.parse(readFileSync(file, 'utf8'))
 const html=readFileSync('dist/index.html','utf8')
 if (!html.includes('src="'+base+'assets/') || !js.includes(config.url) || !js.includes(config.key) ||

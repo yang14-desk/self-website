@@ -13,7 +13,7 @@ test('P25 五种事件、首球激发、设置持久化及独立试放',async({p
   test.skip(!hasPetAssets||!existsSync('src/local-pet/orbs/glass.png'),'需要本机桌宠与五球素材')
   const errors:string[]=[]
   page.on('pageerror',e=>errors.push(e.message))
-  page.on('response',r=>{if(!r.ok()&&r.url().includes('/local-pet/orbs/'))errors.push(r.url())})
+  page.on('response',r=>{if(!r.ok()&&r.status()!==304&&r.url().includes('/local-pet/orbs/'))errors.push(r.status()+' '+r.url())})
   await page.clock.install({time:new Date('2026-12-29T08:00:00Z')})
   await page.goto('./?sample#/')
   const dock=page.locator('.orb-dock .orb-strip')
@@ -92,6 +92,7 @@ test('P25 五种事件、首球激发、设置持久化及独立试放',async({p
   await expect(trial.locator('.orb-empty')).toHaveCount(7)
   await page.getByText('填满示例').click()
   await expect(trial.locator('img')).toHaveCount(7)
+  await page.locator('.orb-panel img,.orb-dock img').evaluateAll(nodes=>Promise.all(nodes.map(n=>(n as HTMLImageElement).decode())))
   await expect(trial.locator('.orb-empty')).toHaveCount(0)
   await page.getByText('清空试放').click()
   await expect(trial.locator('.orb-empty')).toHaveCount(7)
