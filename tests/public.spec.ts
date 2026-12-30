@@ -9,8 +9,12 @@ const term = '材料 A+B & 表征'
 
 // 分类切换和滚动会触发延迟加载，只排除构建中确实存在的同站图标。
 const icons = new Set(readdirSync('dist/assets').filter(name => /^logo-[\w-]+\.(png|svg)$/.test(name)))
+const favicon = readdirSync('dist/assets').find(name => /^qingzhi-[\w-]+\.svg$/.test(name))
 function localIcon(request: import('@playwright/test').Request, baseURL: string) {
   const base = new URL('assets/', baseURL).href
+  if (request.method() !== 'GET') return false
+  // Edge 可能在刷新后的筛选阶段才加载标签页图标，类型为 other。
+  if (favicon && request.resourceType() === 'other' && request.url() === base + favicon) return true
   return request.resourceType() === 'image' && request.url().startsWith(base) &&
     icons.has(request.url().slice(base.length))
 }
