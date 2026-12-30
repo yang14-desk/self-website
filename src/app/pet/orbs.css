@@ -1,4 +1,6 @@
 .orb-dock,.orb-strip{position:absolute;inset:0}
+/* 让光晕延伸到侧栏的 14px 内边距内，放大的透明画布不参与侧栏滚动。 */
+.orb-strip{overflow-x:clip;overflow-clip-margin:12px}
 .orb-dock{z-index:1;pointer-events:none}
 .orb-slot{position:absolute;transform:translate(-50%,50%);border-radius:50%}
 .orb-slot .orb-empty{display:block;width:100%;height:100%;fill:#7086a3;opacity:.8}

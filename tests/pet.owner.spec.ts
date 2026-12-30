@@ -9,6 +9,45 @@ async function setPetHour(page:Page,hour:number) {
 const hasPetAssets=existsSync('src/local-pet/defect/idle.webp')
 const hasHyperbeam=hasPetAssets && existsSync('src/local-pet/hyperbeam/line.png')
 
+test('P25 满槽激发与补位不引入横向滚动或移动桌宠和页脚',async({page})=>{
+  await page.setViewportSize({width:1440,height:900})
+  await page.goto('./?sample#/')
+  const dock=page.locator('.orb-dock .orb-strip')
+  const input=page.getByLabel('今日任务标题')
+  const create=async(i:number)=>{
+    await input.fill('生成闪电球'+i)
+    await input.press('Enter')
+  }
+  await expect(dock.locator('.orb-empty')).toHaveCount(3)
+  for(let i=1;i<=3;i++)await create(i)
+  await expect(dock.locator('.orb-empty')).toHaveCount(0)
+  await expect(dock).toHaveAttribute('data-step','rest')
+  // 激发和补位都很短，逐帧采样避免普通断言的轮询间隔跨过整个阶段。
+  const sampling=dock.evaluate(async strip=>{
+    const side=strip.closest('aside')!
+    const pet=side.querySelector('.pet-actor')!,footer=side.querySelector('footer')!
+    const frames=[]
+    const start=performance.now()
+    do{
+      const step=strip.getAttribute('data-step')
+      frames.push({step,excess:side.scrollWidth-side.clientWidth,
+        pet:pet.getBoundingClientRect().bottom,footer:footer.getBoundingClientRect().top})
+      if(step==='rest'&&frames.some(f=>f.step==='out'))break
+      await new Promise(requestAnimationFrame)
+    }while(performance.now()-start<4000)
+    return frames
+  })
+  await create(4)
+  const frames=await sampling
+  expect(frames.map(f=>f.step).filter((s,i)=>s!==frames[i-1]?.step)).toEqual(['rest','out','in','rest'])
+  expect(frames.filter(f=>f.excess!==0||f.pet!==frames[0].pet||f.footer!==frames[0].footer)).toEqual([])
+  await page.setViewportSize({width:1280,height:450})
+  await expect.poll(()=>page.locator('aside').evaluate(side=>{
+    side.scrollTop=side.scrollHeight
+    return side.scrollTop
+  })).toBeGreaterThan(0)
+})
+
 test('P25 五种事件、首球激发、设置持久化及独立试放',async({page})=>{
   test.skip(!hasPetAssets||!existsSync('src/local-pet/orbs/glass.png'),'需要本机桌宠与五球素材')
   const errors:string[]=[]
