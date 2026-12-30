@@ -1,7 +1,7 @@
 import {useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {BoardGroup,BoardLayout,BoardPanel,useBoardPanel} from './BoardLayout'
 import type {Session} from './board'
-import {Archive,ArrowLeft,Check,ChevronRight,Clock3,Folder,Plus} from 'lucide-react'
+import {Archive,ArrowLeft,Check,ChevronRight,Clock3,Folder,Plus,Trash2} from 'lucide-react'
 import {colors,countdown,fresh,newTask,workDay,type Row,type Task} from './model'
 import {projectSummaries} from './projectStats'
 import {StepCount} from './Steps'
@@ -65,7 +65,7 @@ function ProjectTasks({flow,open,rows}:{rows:Task[]}&Props){
   </>
 }
 
-export function ProjectBoard({flow,open,session}:Props & {session:Session}){
+export function ProjectBoard({flow,open,session,remove,busy}:Props & {session:Session,remove:(p:Project)=>void,busy:boolean}){
   const [selected,select]=useState('')
   const {data,today,zone}=flow
   const items=useMemo(()=>projectSummaries(data,today,zone),[data,today,zone])
@@ -75,20 +75,38 @@ export function ProjectBoard({flow,open,session}:Props & {session:Session}){
   const list=useRef<HTMLDivElement>(null)
   const origin=useRef('')
   useLayoutEffect(()=>{
-    if(selected)back.current?.focus()
+    if(selected&&!detail) {
+      select('')
+      return
+    }
+    if(busy) return
+    if(selected) back.current?.focus()
     else if(origin.current){
       const buttons=list.current?.querySelectorAll<HTMLButtonElement>('.project-open')
-      Array.from(buttons??[]).find(b=>b.dataset.id===origin.current)?.focus()
+      const target=Array.from(buttons??[]).find(b=>b.dataset.id===origin.current)
+      const next=target??buttons?.[0]??list.current?.querySelector<HTMLButtonElement>('.primary')
+      next?.focus()
       origin.current=''
     }
-  },[selected])
-  function controls(p:Project){
+  },[selected,detail?.project.id,busy])
+  function confirmDelete({project,total}:Summary){
+    const notes=data.notes.filter(n=>n.fields.project_id===project.id).length
+    const message='确认删除课题「'+project.fields.name+'」？此操作无法撤销。\n\n'+
+      '保留 '+total+' 条任务（含已完成）和 '+notes+' 条便签，仅解除与该课题的关联。重复任务将继续。'
+    if(!confirm(message)) return
+    origin.current=project.id
+    remove(project)
+  }
+  function controls(item:Summary){
+    const p=item.project
     return <div className="project-tools">
-      <button className="link" onClick={()=>open(p)}>编辑课题</button>
-      {!p.fields.archived_at&&<button className="link" onClick={()=>{
+      <button className="link" disabled={busy} onClick={()=>open(p)}>编辑课题</button>
+      {!p.fields.archived_at&&<button className="link" disabled={busy} onClick={()=>{
         if(confirm('归档后保留已有任务，后续重复任务将归入「无课题」。确认归档？'))
           open({...p,fields:{...p.fields,archived_at:new Date().toISOString()}},true)
       }}><Archive size={14}/>归档</button>}
+      <button className="project-delete" aria-label={'删除课题 '+p.fields.name} title="删除课题" disabled={busy}
+        onClick={()=>confirmDelete(item)}><Trash2 size={17}/></button>
     </div>
   }
   function details(item:Summary){
@@ -98,10 +116,10 @@ export function ProjectBoard({flow,open,session}:Props & {session:Session}){
     return <div className="project-detail">
       <div className="row board-tools">
         <button className="return-projects" ref={back} onClick={()=>select('')}><ArrowLeft size={16}/>全部课题</button>
-        {!p.fields.archived_at&&<button className="primary" onClick={()=>open(newTask(null,p.id))}><Plus size={16}/>新建任务</button>}
+        {!p.fields.archived_at&&<button className="primary" disabled={busy} onClick={()=>open(newTask(null,p.id))}><Plus size={16}/>新建任务</button>}
       </div>
       <div className="project-summary" data-color={p.fields.color??'blue'}>
-        <div className="row"><h2><Folder size={20}/>{p.fields.name}{p.fields.archived_at?'（已归档）':''}</h2>{controls(p)}</div>
+        <div className="row"><h2><Folder size={20}/>{p.fields.name}{p.fields.archived_at?'（已归档）':''}</h2>{controls(item)}</div>
         {p.fields.description&&<p>{p.fields.description}</p>}
         <Stats item={item}/>
       </div>
@@ -133,8 +151,8 @@ export function ProjectBoard({flow,open,session}:Props & {session:Session}){
                 </button>
                 <Stats item={item}/>
                 <div className="row">{p.fields.archived_at?<span>已归档</span>:
-                  <button className="link" onClick={()=>open(newTask(null,p.id))}><Plus size={15}/>新建任务</button>}
-                  {controls(p)}</div>
+                  <button className="link" disabled={busy} onClick={()=>open(newTask(null,p.id))}><Plus size={15}/>新建任务</button>}
+                  {controls(item)}</div>
               </article>
             })}</div>
           </BoardGroup>

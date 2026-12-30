@@ -109,6 +109,22 @@ function demoRepo():Repository {
         data={...data,tasks}
         return removed===row.id?{status:'deleted',row:null,added,removed}:{status:'saved',row:saved,added,removed}
       }
+      if(row.table==='projects'&&remove){
+        const current=data.projects.find(p=>p.id===row.id)
+        if(!current) return {status:'missing',row:null}
+        if(current.version!==row.version) return {status:'conflict',row:current}
+        const updated_at=new Date().toISOString()
+        data={...data,
+          tasks:data.tasks.map(t=>{
+            const f=t.fields
+            if(f.project_id!==row.id&&f.carry?.project_id!==row.id) return t
+            return {...t,updated_at,version:t.version+1,fields:{...f,
+              project_id:f.project_id===row.id?null:f.project_id,
+              carry:f.carry?.project_id===row.id?{...f.carry,project_id:null}:f.carry}}
+          }),
+          notes:data.notes.map(n=>n.fields.project_id!==row.id?n:
+            {...n,updated_at,version:n.version+1,fields:{...n.fields,project_id:null}})}
+      }
       if(row.table==='notes'){
         const current=data.notes.find(n=>n.id===row.id)
         if(current&&current.version!==row.version) return {status:'conflict',row:current}

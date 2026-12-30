@@ -91,6 +91,9 @@ export function Notes({flow,entry,consumed}:{flow:Workflow,entry?:string,consume
   const [classify,setClassify]=useState<Note>()
   const [task,setTask]=useState<Selection>()
   const projects=flow.data.projects
+  useLayoutEffect(()=>{
+    if(project&&project!=='none'&&!projects.some(p=>p.id===project)) setProject('')
+  },[project,projects])
   const tags=useMemo(()=>[...new Set(rows.flatMap(r=>r.fields.tags??[]))].sort((a,b)=>a.localeCompare(b,'zh')),[rows])
   const term=query.trim()
   const filtering=!!(term||project||tag)

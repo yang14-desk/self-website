@@ -6,12 +6,12 @@ import { views,type View,type Session } from './board'
 import { toggleTask } from './toggle'
 import type { LeaveRef } from './LeavePrompt'
 import { describeRule,type Action } from './repeat'
-import { useState } from 'react'
+import { useContext,useState } from 'react'
 import { CalendarDays, Repeat2, StickyNote, ChevronRight, Clock3, Plus } from 'lucide-react'
 import { DeadlineBoard } from './DeadlineBoard'
-import { countdown, deadlines, newTask, priorities, taskLists, type Task } from './model'
+import { countdown, deadlines, newTask, priorities, taskLists, type Row, type Task } from './model'
 import { HomeCalendar } from './HomeCalendar'
-import { useDraft } from './Draft'
+import { DirtyContext,useDraft } from './Draft'
 import type { Workflow } from './useWorkflow'
 
 type Details=(row:Task,afterSave:()=>void,quickToday?:string)=>void
@@ -82,6 +82,27 @@ function HomeDue({flow,open}:{flow:Workflow,open:Open}) {
 export function Records({flow,route,filters,guard}:{flow:Workflow,route:string,filters:Session,guard:LeaveRef}) {
   const [selection,select]=useState<Selection>()
   const [saved,setSaved]=useState(false)
+  const [deleting,setDeleting]=useState(false)
+  const mark=useContext(DirtyContext)
+  async function removeProject(project:Row<'projects'>) {
+    if(selection||deleting) return
+    setSaved(false)
+    const key=Symbol()
+    mark(key,true)
+    setDeleting(true)
+    try {
+      const result=await flow.save(project,true)
+      if(flow.session.aborted) return
+      if(result.status==='deleted') setSaved(true)
+      else if(result.status==='missing') alert('该课题已在其他设备删除。')
+      else alert('课题已在其他设备修改，本次未删除。请核对最新内容后再试。')
+    } catch {
+      if(!flow.session.aborted) alert('未能确认删除结果，请刷新核对后再试。')
+    } finally {
+      mark(key,false)
+      setDeleting(false)
+    }
+  }
   if(Object.hasOwn(views,route)) return <TaskBoard flow={flow} view={route as View} session={filters} guard={guard}/>
   const open:Open=(row,immediate,action)=>{
     if (!selection) {setSaved(false);select({row,immediate,action})}
@@ -92,9 +113,9 @@ export function Records({flow,route,filters,guard}:{flow:Workflow,route:string,f
   return <>
     {selection && <Editor flow={flow} selection={selection} close={ok=>{select(undefined);setSaved(!!ok)}}/>}
     {route==='#/'&&<HomeRecords flow={flow} open={open} details={details}/>}
-    {route==='#/tasks/projects'&&<ProjectBoard flow={flow} open={open} session={filters}/>}
+    {route==='#/tasks/projects'&&<ProjectBoard flow={flow} open={open} session={filters} remove={removeProject} busy={deleting}/>}
     {route==='#/deadlines'&&<DeadlineBoard flow={flow} open={open} session={filters}/>}
-    <div className="sync result" aria-live="polite">{saved?'已同步':selection?.immediate?'正在处理…':''}</div>
+    <div className="sync result" aria-live="polite">{deleting?'正在删除课题…':saved?'已同步':selection?.immediate?'正在处理…':''}</div>
   </>
 }
 

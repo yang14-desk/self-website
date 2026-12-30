@@ -40,8 +40,9 @@ export function Editor({flow,selection,close,ref,board=false,docked=false}:{
   const series=!!task?.fields.series_id&&!history&&!selection.immediate
   const [finishing,setFinishing]=useState<Task>()
   const finish=!!task&&finishing?.id===task.id&&finishing.version===task.version&&!!task.fields.steps?.length&&task.fields.steps.every(s=>s.completed_at)
-  const inactive=task&&task.fields.project_id!==flow.data.tasks.find(t=>t.id===task.id)?.fields.project_id&&
-    flow.data.projects.some(p=>p.id===task.fields.project_id&&p.fields.archived_at)
+  const project=task&&flow.data.projects.find(p=>p.id===task.fields.project_id)
+  const inactive=task?.fields.project_id&&(!project||project.fields.archived_at&&
+    task.fields.project_id!==flow.data.tasks.find(t=>t.id===task.id)?.fields.project_id)
   const valid=draft.table==='projects'?draft.fields.name.trim():draft.fields.title.trim() &&
     (draft.table==='tasks'?!inactive&&(draft.fields.note?.length??0)<=noteLimit&&!problem(draft.fields)&&!draft.fields.steps?.some(s=>!s.title.trim()):draft.fields.due_on)
   const instant=selection.immediate&&(!!selection.action||!!selection.remove)&&draft.id===selection.row.id
@@ -120,13 +121,14 @@ export function Editor({flow,selection,close,ref,board=false,docked=false}:{
             <p className="span-all rule-error" role="alert">计划日晚于截止日，截止日仍为 {draft.fields.due_on}。</p>}
           <label>课题<select value={draft.fields.project_id??''} onChange={e=>edit({project_id:e.target.value||null})}>
             <option value="">无课题</option>
+            {draft.fields.project_id&&!project&&<option disabled value={draft.fields.project_id}>课题已删除</option>}
             {flow.data.projects.filter(p=>!p.fields.archived_at || p.id===draft.fields.project_id)
               .map(p=><option key={p.id} value={p.id}>{p.fields.name}{p.fields.archived_at?'（已归档）':''}</option>)}
           </select></label>
           <label>优先级<select value={draft.fields.priority} onChange={e=>edit({priority:e.target.value as Task['fields']['priority']})}>
             {Object.entries(priorities).map(([key,label])=><option key={key} value={key}>{label}</option>)}
           </select></label>
-          {inactive&&<p className="span-all rule-error">课题已归档，请重新选择课题。</p>}
+          {inactive&&<p className="span-all rule-error">{project?'课题已归档':'课题已删除'}，请重新选择课题。</p>}
           <Steps steps={draft.fields.steps} readonly={history||!!instant} canFinish={!draft.fields.completed_at} finish={finish}
             change={(steps,complete)=>{edit({steps});setFinishing(complete?draft:undefined)}}/>
           <TaskOptions key={draft.id+':'+draft.version} fields={draft.fields} today={flow.today} edit={edit}

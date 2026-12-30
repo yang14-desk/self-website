@@ -801,6 +801,59 @@ test('P11 任务快添断网重试、跨日双日期双端编辑完成恢复、�
   } finally {await b.close()}
 })
 
+test('P12 删除未确认时提示核对，保留空课题并允许再次确认',async({page,baseURL})=>{
+  await server.db.exec("insert into projects(name) values ('空课题')")
+  await server.login(page,baseURL!,'#/tasks/projects')
+  const remove=page.getByLabel('删除课题 空课题')
+  await page.route('**/rpc/write_owned',r=>r.abort(),{times:1})
+  const dialogs:string[]=[]
+  page.on('dialog',async d=>{dialogs.push(d.message());await d.accept()})
+  await remove.click()
+  await expect.poll(()=>dialogs.length).toBe(2)
+  expect(dialogs[1]).toContain('未能确认删除结果')
+  await expect(remove).toBeEnabled()
+  await expect(page.locator('.sync.result')).toBeEmpty()
+  await remove.click()
+  await expect(page.getByText('暂无课题')).toBeVisible()
+  await expect(page.getByRole('button',{name:'新建课题'})).toBeFocused()
+  expect(dialogs[2]).toContain('确认删除课题')
+})
+
+test('P12 删除课题拒绝过期版本，确认后双端保留任务和便签',async({page:a,browser,baseURL})=>{
+  const b=await browser.newPage()
+  try {
+    await server.db.exec("insert into projects(name) values ('课题甲');"+
+      "insert into tasks(title,project_id) select '关联任务',id from projects;"+
+      "insert into notes(body,project_id,tags,is_pinned) select '原文',id,'{记录}',true from projects")
+    await server.login(a,baseURL!,'#/tasks/projects')
+    await server.login(b,baseURL!,'#/notes')
+    const filter=b.getByLabel('按课题筛选')
+    await filter.selectOption({label:'课题甲'})
+    await server.db.exec("select write_owned('projects',id,1,jsonb_build_object('name','新版甲')) from projects")
+    const dialogs:string[]=[]
+    a.on('dialog',async d=>{dialogs.push(d.message());await d.accept()})
+    await a.getByLabel('删除课题 课题甲').click()
+    await expect.poll(()=>dialogs.length).toBe(2)
+    expect(dialogs[1]).toContain('本次未删除')
+    await expect(a.locator('.project-progress')).toContainText('0 / 1')
+    await a.getByLabel('删除课题 新版甲').click()
+    await expect(a.getByText('暂无课题')).toBeVisible()
+    await focus(b)
+    await expect(filter).toHaveValue('')
+    await filter.selectOption('none')
+    await expect(b.getByLabel('便签标题')).toHaveValue('原文')
+    await click(a,'全部')
+    await a.getByLabel('按课题筛选').selectOption('none')
+    await expect(a.locator('.board-row')).toContainText('关联任务')
+    await click(a,'关联任务')
+    await a.getByLabel('任务标题').fill('编辑仍可用')
+    await click(a,'保存任务')
+    await expect(a.locator('.board-row')).toContainText('编辑仍可用')
+    expect((await server.db.query('select project_id,body,is_pinned,tags,version from notes')).rows)
+      .toEqual([{project_id:null,body:'原文',is_pinned:true,tags:['记录'],version:2}])
+  } finally {await b.close()}
+})
+
 test('P12 双端步骤冲突、课题详情、完成、恢复和归档',async({page:a,browser,baseURL})=>{
   const b=await browser.newPage({timezoneId:'America/New_York'})
   try {

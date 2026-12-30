@@ -26,6 +26,10 @@ export function TaskBoard({flow,view,session,guard}:Props) {
   const focusRequest=useRef(0)
   useLayoutEffect(()=>()=>cancelAnimationFrame(focusRequest.current),[])
   const {data,today,zone}=flow
+  useLayoutEffect(()=>{
+    const id=filters.project
+    if(flow.loaded&&id&&id!=='none'&&!data.projects.some(p=>p.id===id)) change({project:''})
+  },[flow.loaded,data.projects,filters.project])
   const list=useMemo(()=>board(data,view,today,zone,filters),[data,view,today,zone,filters])
   const visible=useMemo(()=>list.groups.flatMap(g=>folded[g.key]?[]:g.rows),[list,folded])
   const batch=useTaskBatch(flow,visible)

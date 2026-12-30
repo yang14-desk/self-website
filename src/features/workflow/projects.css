@@ -53,7 +53,11 @@
 .project>.row { padding-top:6px; border-top:1px solid #eef2f8; flex-wrap:wrap; color:var(--muted) }
 .project .link,.project-tools .link { padding:8px 4px; font-size:13px }
 .project-tools .link { color:#536781; display:inline-flex; align-items:center }
-.project-tools svg { margin-right:4px }
+.project-tools { margin-left:auto }
+.project-tools .link svg { margin-right:4px }
+.project-delete { display:grid; place-items:center; width:40px; height:40px; border-radius:8px; color:#c4352b }
+.project-delete:hover { background:#fff0ee }
+.workspace .project-delete:disabled { background:transparent; opacity:.5 }
 .return-projects { padding:8px 0; color:var(--blue) }
 .project-detail .metrics { margin-top:12px }
 .project-detail time { flex:none; font-size:12px }
@@ -61,7 +65,9 @@
 @media(max-width:540px) {
   .project-grid { gap:10px }
   .project-grid .project,.project-summary { padding-inline:10px }
-  .project .link,.project-tools .link { padding-inline:2px; font-size:12px }
+  .workspace .project .link,.workspace .project-tools .link { padding-inline:2px; font-size:12px }
+  .workspace .project-tools,.workspace .project>.row { gap:4px }
+  .workspace .project button.link { gap:3px }
   .project-detail .task { gap:6px; font-size:13px }
   .workspace .step-line { flex-wrap:wrap }
   .workspace .step-line .step-title { flex:1 }

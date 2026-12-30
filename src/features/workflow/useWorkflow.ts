@@ -60,6 +60,8 @@ export function useWorkflow(repo:Repository,zone:string,session:AbortSignal,onCr
   async function save(row:Row,remove=false,command?:Command,patch?:NotePatch) {
     if (writing.current.has(row.id) || session.aborted) throw Error('暂时无法写入')
     writing.current.add(row.id)
+    // 删除可能同时改变任务和便签版本，回执丢失时也需回读。
+    if(row.table==='projects'&&remove) deferred.current=true
     if (reading.current) { reading.current.abort(); deferred.current=true }
     try {
       const signal=AbortSignal.any([session,AbortSignal.timeout(12000)])
