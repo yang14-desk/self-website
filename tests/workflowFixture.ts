@@ -10,7 +10,8 @@ export async function isolated() {
   for (const file of readdirSync('supabase/migrations').filter(x=>x.endsWith('.sql')).sort()) {
     await db.exec(readFileSync('supabase/migrations/'+file,'utf8'))
   }
-  await db.exec(`insert into private.site_owner(user_id) values ('${owner}');
+  await db.exec(`revoke usage on schema auth from workbench_writer;
+    insert into private.site_owner(user_id) values ('${owner}');
     set request.jwt.claim.sub = '${owner}'; set role authenticated;
     insert into preferences(time_zone) values ('Asia/Shanghai')`)
   const tables=['tasks','projects','notes','events','preferences']

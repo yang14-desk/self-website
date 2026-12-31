@@ -25,7 +25,7 @@ create policy own_entries on private.focus_entries to workbench_writer
 create function private.focus_history(operation text, payload jsonb) returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare
-  actor uuid:=auth.uid();
+  actor uuid:=private.writer_uid();
   item uuid;
   prev jsonb;
   segment jsonb;

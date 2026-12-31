@@ -64,6 +64,8 @@ test('F08 隔离迁移、站主权限、重复请求、校验、分页与删除�
     await db.exec(readFileSync('supabase/tests/bootstrap.sql','utf8'))
     for(const f of readdirSync('supabase/migrations').filter(x=>x.endsWith('.sql')).sort())
       await db.exec(readFileSync('supabase/migrations/'+f,'utf8'))
+    // 托管写入角色无权在运行时解析 auth 架构，沿用第四份迁移绑定的身份函数。
+    await db.exec('revoke usage on schema auth from workbench_writer')
     const a='00000000-0000-4000-8000-000000000001'
     const call=async(op:string,data:object)=>(await db.query<{value:any}>('select focus_history($1,$2) as value',[op,JSON.stringify(data)])).rows[0].value
     await db.exec("insert into private.site_owner(user_id) values ('"+a+"'); set role anon")
