@@ -22,7 +22,10 @@ it('两阶段均按 A 生效，保留运行和暂停进度，重置或下一轮�
     expect(remaining(running,next,7180)).toBe(left)
     const pause=advance(running,next,'pause',7180)
     expect(remaining(pause,next,80000)).toBe(left)
-    expect(remaining(advance(pause,next,'reset',80000),next,80000)).toBe(next[phase]*60000)
+    const reset=advance(pause,next,'reset',80000)
+    if(phase==='focus')expect(reset).toMatchObject({state:'paused',confirm:'paused'})
+    const confirmed=phase==='focus'?advance(reset,next,'discard',80001):reset
+    expect(remaining(confirmed,next,80001)).toBe(next[phase]*60000)
     const end=advance(running,next,'check',base[phase]*60000)
     expect(end.state).toBe(initial.state)
     expect(remaining(end,next,0)).toBe(next[phase==='focus'?'rest':'focus']*60000)

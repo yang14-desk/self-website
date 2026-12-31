@@ -1,3 +1,6 @@
+import type { FocusRepo } from '../features/focus/repository'
+import { useHistory } from '../features/focus/useHistory'
+import { FocusPage } from '../features/focus/FocusPage'
 import { MineEntry } from '../features/minesweeper/MineEntry'
 import { useDrafts, type Drafts } from '../features/bookmarks/useDrafts'
 import type { Publisher } from '../features/bookmarks/publishing'
@@ -33,6 +36,7 @@ const links = [
 ] as const
 
 type Props = {
+  historyRepo:FocusRepo,
   repo:Repository, signal:AbortSignal, modified?:(dirty:boolean)=>void,
   publisher?:Publisher, canExit?:()=>boolean,
   label?:string, exit:()=>void, account?: ReactNode,
@@ -50,7 +54,7 @@ function Resources({zone,home,provider,model,review,reviewed}:{zone?:string,home
   </div>
 }
 
-export default function Workspace({repo,signal,modified,label,exit,account,zone,provider,settings,retryPreferences,scope,timerKey,publisher,canExit}:Props) {
+export default function Workspace({historyRepo,repo,signal,modified,label,exit,account,zone,provider,settings,retryPreferences,scope,timerKey,publisher,canExit}:Props) {
   const [route, go] = useState(ownerRoute(location.hash))
   const [open,toggle] = useState(false)
   const menu = useRef<HTMLButtonElement>(null)
@@ -58,7 +62,8 @@ export default function Workspace({repo,signal,modified,label,exit,account,zone,
   const [leaving,ask]=useState(false)
   const [review,reviewing]=useState(false)
   const rack=useOrbRack(scope,signal)
-  const clock=useFocus(timerKey??scope,settings?.current,signal,rack.clock)
+  const clock=useFocus(timerKey??scope,scope,settings?.current,signal,rack.clock)
+  const historyModel=useHistory(historyRepo,signal,clock.queue,clock.ack,route==='#/focus',scope)
   const flow=useWorkflow(repo,zone??'UTC',signal,(row,day)=>rack.add(createdOrb(row,day)))
   const pet=usePetProfile(scope)
   // 待跳转目标只在这次登录内传递。离开被取消时也要消费，避免下次误选。
@@ -113,6 +118,7 @@ export default function Workspace({repo,signal,modified,label,exit,account,zone,
     if(guard.current?.(requestExit)) return
     if (canExit ? !canExit() : pending.current.size && !confirm('放弃尚未保存的修改并退出？')) return
     if (pet.dirty && !confirm('桌宠设置尚未保存，放弃修改并退出？')) return
+    if(clock.queue.length&&!confirm('专注记录尚未同步，放弃待同步记录并退出？'))return
     if (await model.beforeExit()) exit()
     else ask(true)
   }
@@ -155,7 +161,8 @@ export default function Workspace({repo,signal,modified,label,exit,account,zone,
         {account}
         <PetSettings model={pet} extra={<OrbSettings model={rack}/>}/>
       </div>}
-      {route==='#/focus' && <div className="research"><Focus clock={clock} settings={settings} retry={retryPreferences}/></div>}
+      {route==='#/focus' && <FocusPage clock={clock} history={historyModel} zone={zone} today={flow.today}
+        settings={settings} retry={retryPreferences}/>}
     </main>
     {leaving && <Modal title="本机收藏尚未发布" close={()=>ask(false)}>
       <p>{model.warning || (model.draft?.sending?'请先核对上次提交结果。':'退出之前，可以先检查将要公开的内容。')}</p>

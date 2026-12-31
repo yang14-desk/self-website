@@ -38,7 +38,7 @@ export function createdOrb(row:Row,today:string):Orb|undefined {
 
 // 仅对已经写入计时存储的状态变化结算。标签页刷新、检查和继续不构成新一轮。
 export function clockOrb(before:Round,after:Round):Orb|undefined {
-  if(before.phase==='focus'&&before.state==='ready'&&after.phase==='focus'&&after.state==='running')return 'frost'
+  if(!after.free&&before.phase==='focus'&&before.state==='ready'&&after.phase==='focus'&&after.state==='running')return 'frost'
   if(before.phase==='rest'&&before.state==='running'&&after.phase==='focus'&&after.state==='ready')return 'plasma'
 }
 

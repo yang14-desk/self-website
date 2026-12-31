@@ -3,6 +3,7 @@ import {weekday,moveDays} from '../features/workflow/calendar'
 import {following,occurrence,restorable,template,base} from '../features/workflow/repeat'
 import { clearTimer } from './device'
 import { useState } from 'react'
+import {sampleFocus} from './sampleFocus'
 import Workspace from './Workspace'
 import { empty, fresh, newTask, workDay, type Snapshot } from '../features/workflow/model'
 import type { Repository } from '../features/workflow/repository'
@@ -143,9 +144,10 @@ export default function OwnerDemo({exit}:{exit:()=>void}) {
   const [session]=useState(()=>new AbortController())
   const [minutes,setMinutes]=useState({focus:25,rest:5,version:1})
   const scope="demo:"+import.meta.env.BASE_URL
-  return <Workspace scope={scope} settings={{current:minutes,save:async(_,patch)=>{
+  const [historyRepo]=useState(()=>sampleFocus(scope))
+  return <Workspace historyRepo={historyRepo} scope={scope} settings={{current:minutes,save:async(_,patch)=>{
     setMinutes(previous=>({...previous,...patch,version:previous.version+1}))
     return undefined
-  }}} repo={repo} signal={session.signal} zone={zone} label="本机演示 · 私人记录刷新重置"
+  }}} repo={repo} signal={session.signal} zone={zone} label="本机演示 · 专注历史保留在本机"
     exit={()=>{session.abort();void clearTimer(scope);exit()}}/>
 }

@@ -14,7 +14,7 @@ export async function isolated() {
     set request.jwt.claim.sub = '${owner}'; set role authenticated;
     insert into preferences(time_zone) values ('Asia/Shanghai')`)
   const tables=['tasks','projects','notes','events','preferences']
-  const control={holdNote:Promise.resolve(),holdTask:Promise.resolve(),lastWrite:0,noteLimit:2,failNotes:false,dropTask:false,dropNote:false,noteWrites:0,taskReads:0,failPage:false}
+  const control={dropFocus:false,holdNote:Promise.resolve(),holdTask:Promise.resolve(),lastWrite:0,noteLimit:2,failNotes:false,dropTask:false,dropNote:false,noteWrites:0,taskReads:0,failPage:false}
   async function attach(context:BrowserContext,root:string) {
     await context.route('**/*',async route=>{
       const req=route.request(),url=new URL(req.url())
@@ -31,6 +31,12 @@ export async function isolated() {
       if (path==='is_site_owner') return send(true)
       if (req.method()==='POST') {
         const body=req.postDataJSON(),rpc=path==='write_owned'
+        if(path==='focus_history'){
+          const {rows}=await db.query<{result:unknown}>('select focus_history($1,$2) as result',
+            [body.operation,JSON.stringify(body.payload)])
+          if(body.operation==='save'&&control.dropFocus){control.dropFocus=false;return route.abort()}
+          return send(rows[0].result)
+        }
         if(path==='task_action') {
           const {rows}=await db.query<{result:unknown}>('select task_action($1,$2,$3,$4,$5) as result',
             [body.row_id,body.expected,body.action,JSON.stringify(body.changes),body.token])

@@ -1,68 +1,15 @@
-import { updateLocal } from '../../app/device'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Pencil, Timer, X } from 'lucide-react'
-import { DurationEditor } from './DurationEditor'
-import { phaseNames, type DurationSettings } from './durations'
-import { advance, displayTime, initial, remaining, type Action, type Durations, type Round } from './clock'
+import {useEffect,useRef,useState} from 'react'
+import {Pencil,Timer} from 'lucide-react'
+import {DurationEditor} from './DurationEditor'
+import {phaseNames,type DurationSettings} from './durations'
+import {displayTime,elapsed,remaining,stopwatch} from './clock'
+import {duration} from './history'
+import {Modal} from '../bookmarks/Editor'
+import {useFocus} from './useClock'
+export {useFocus,type RoundCommit} from './useClock'
 
 const primary={ready:'start',paused:'resume',running:'pause'} as const
 const labels={ready:'开始',paused:'继续',running:'暂停'}
-
-export type RoundCommit=(before:Round,after:Round)=>void
-export function useFocus(scope:string, minutes:Durations|undefined, signal:AbortSignal, onCommit?:RoundCommit) {
-  const key=scope
-  const [loaded,ready]=useState(false)
-  const [round,setRound]=useState<Round>(initial)
-  const [notice,notify]=useState('')
-  const [error,fail]=useState(false)
-  const act=useCallback(async (action:Action)=>{
-    if (signal.aborted) return
-    try {
-      let finished='',changed=false,previous:Round|undefined
-      const next=await updateLocal<Round>('timers',key,stored=>{
-        const current=stored??initial
-        const result=advance(current,minutes??{focus:25,rest:5},action,Date.now())
-        if (current===result) return stored
-        previous=current
-        changed=true
-        if (current.state==='running' && current.phase!==result.phase) finished=phaseNames[current.phase]
-        return result===initial?undefined:result
-      },signal)
-      if (signal.aborted) return
-      if (changed) {
-        if(previous&&next)onCommit?.(previous,next)
-        notify(finished?finished+'结束了，下一轮请手动开始。':'')
-        const channel=new BroadcastChannel(key+':timer')
-        channel.postMessage('check')
-        channel.close()
-      } else if (next?.state!=='ready') notify('')
-      setRound(next??initial)
-      ready(true)
-      fail(false)
-    } catch { if (!signal.aborted) fail(true) }
-  },[key,minutes?.focus,minutes?.rest,signal,onCommit])
-  useEffect(()=>{
-    const check=()=>void act('check')
-    const channel=new BroadcastChannel(key+':timer')
-    channel.onmessage=check
-    check()
-    window.addEventListener('focus',check)
-    document.addEventListener('visibilitychange',check)
-    return ()=>{
-      channel.close()
-      window.removeEventListener('focus',check)
-      document.removeEventListener('visibilitychange',check)
-    }
-  },[key,act])
-  useEffect(()=>{
-    if (round.state!=='running' || error) return
-    const timeout=window.setTimeout(()=>void act('check'),Math.max(0,Math.min(60000,round.end-Date.now())))
-    return ()=>window.clearTimeout(timeout)
-  },[round,act,error])
-  const reminder=notice && <div className="focus-alert" role="alert">{notice}
-    <button onClick={()=>notify('')} aria-label="关闭计时提醒"><X size={18}/></button></div>
-  return {round,minutes,act,reminder,error,loaded}
-}
 
 export function Focus({clock,compact=false,settings,retry}:{
   clock:ReturnType<typeof useFocus>,compact?:boolean,settings?:DurationSettings,retry?:()=>void
@@ -95,27 +42,44 @@ export function Focus({clock,compact=false,settings,retry}:{
   if (!minutes && round.state==='ready') return <p>{loading}</p>
   const durations=minutes??{focus:25,rest:5}
   const left=remaining(round,durations,Date.now())
-  const fraction=round.state==='ready'?1:left/round.duration
-  const name=phaseNames[round.phase]
+  const fraction=round.free?(left%3600000)/3600000:round.state==='ready'?1:left/round.duration
+  const name=round.free?'自由计时':phaseNames[round.phase]
   const trigger=settings?<button ref={adjust} className="more adjust" onClick={edit} aria-haspopup="dialog"
     aria-label="调整时长" title="调整时长" disabled={settings.busy}>{compact?<Pencil/>:'调整时长'}</button>:loading
-  const display=displayTime(left)
+  const display=round.free?stopwatch(left):displayTime(left)
+  const confirming=round.state==='paused'&&round.confirm
+  const spent=elapsed(round,Date.now())
+  const legacy=round.state!=='ready'&&round.phase==='focus'&&!round.id
   return <section className={'panel clock '+(compact?'compact':'')} aria-label="番茄钟">
-    <div className="row"><h2><Timer/>{name}</h2>
-      {compact?<a className="more" href="#/focus">专注页</a>:trigger}</div>
+    <div className="row"><h2><Timer/>{compact?name:'专注计时'}</h2>
+      {compact?<a className="more" href="#/focus">专注页</a>:!round.free&&trigger}</div>
+    {!compact&&round.phase==='focus'&&<div className="fc-toggle" role="group" aria-label="计时模式">
+      <button aria-pressed={!round.free} disabled={round.state!=='ready'} onClick={()=>void act('pomodoro')}>番茄钟</button>
+      <button aria-pressed={!!round.free} disabled={round.state!=='ready'} onClick={()=>void act('free')}>自由计时</button>
+    </div>}
     <div className="clock-face" style={{background:'conic-gradient(var(--blue) '+fraction*100+'%, #e4ecf8 0)'}}>
-      <div><strong role="timer" title={settings?'双击调整时长':undefined} onDoubleClick={edit}
-        className={display.length>6?'long-time':undefined}>{display}</strong>{compact && trigger}
-      {!compact && <span>{round.state==='ready'?'准备开始':round.state==='paused'?'已暂停':name+'中'}</span>}</div>
+      <div><strong role="timer" title={settings&&!round.free?'双击调整时长':undefined} onDoubleClick={round.free?undefined:edit}
+        className={display.length>(round.free?8:6)?'long-time':undefined}>{display}</strong>{compact && !round.free && trigger}
+      {!compact && <span>{round.state==='ready'?(round.phase==='rest'?'准备休息':'准备开始'):round.state==='paused'?'已暂停':name+'中'}</span>}</div>
     </div>
     <div className="row actions">
       <button className="primary" disabled={error} onClick={()=>void act(primary[round.state])}>{labels[round.state]}</button>
       <button disabled={round.state==='ready' && round.phase==='focus'} onClick={()=>void act('reset')}>
-        {round.state==='ready' && round.phase==='rest'?'重置为专注':'重置'}</button>
+        {round.state==='ready' && round.phase==='rest'?'重置为专注':round.free?'结束':'重置'}</button>
     </div>
     {error && <div role="alert">无法保存本机计时，请检查浏览器存储。<button onClick={()=>void act('check')}>重试</button></div>}
-    {!compact && minutes && <p>专注 {durations.focus} 分钟 · 休息 {durations.rest} 分钟<br/>
-      {round.state==='ready'?'双击时间可调整时长。':'时长调整从下轮或重置后生效。'}计时仅在此浏览器恢复。</p>}
+    {legacy&&<p>本轮沿用旧计时，下轮开始记录。</p>}
+    {round.state==='paused'&&round.anomaly&&<p role="alert">设备时间异常，已暂停。请核对时间再继续。</p>}
+    {clock.queue.length>0&&compact&&<span>专注记录待同步，请到专注页核对。</span>}
+    {confirming&&<Modal title="结束本轮专注？" close={()=>void act('cancel')}>
+      <p>已专注 {duration(spent,true)}。{round.free&&spent>=300000?'保存后计 1 次。':'保存后只累计时长，不增加完成次数。'}</p>
+      <div className="row actions"><button className="danger" onClick={()=>void act('discard')}>放弃本轮</button>
+        <button onClick={()=>void act('cancel')}>取消</button>
+        <button className="primary" onClick={()=>void act('save')}>保存并结束</button></div>
+    </Modal>}
+    {!compact&&round.free&&<p>满 5 分钟计 1 次，暂停时间不计入。<br/>结束后手动保存，计时仅在此浏览器恢复。</p>}
+    {!compact && minutes && !round.free && <p>专注 {durations.focus} 分钟 · 休息 {durations.rest} 分钟<br/>
+        {round.state==='ready'?'双击调整时长。':'调整从下轮生效。'}计时仅在本机恢复。</p>}
     {status && <div className="clock-status" role="status">{status}</div>}
     {editing && settings && <DurationEditor settings={settings} round={round} close={saved=>{
       setEditing(false)

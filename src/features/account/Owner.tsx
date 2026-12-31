@@ -4,6 +4,7 @@ import { repository } from '../workflow/repository'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { providers } from '../search/providers'
 import { changedMinutes, validMinutes, type DurationSettings } from '../focus/durations'
+import {focusRepo} from '../focus/repository'
 import Workspace from '../../app/Workspace'
 
 type Preference = {id:string,version:number,time_zone:string,search_provider:string,focus_minutes:number,break_minutes:number}
@@ -18,6 +19,7 @@ const differs=(a:Preference,b:Preference)=>a.time_zone!==b.time_zone || a.search
 
 export default function Owner({timerKey,scope,client,signal,exit,canExit,invalidate,modified}:Props) {
   const publisher=useMemo(()=>publishing(client,signal,invalidate),[client,signal,invalidate])
+  const historyRepo=useMemo(()=>focusRepo(client,invalidate),[client,invalidate])
   const repo=useMemo(()=>repository(client,invalidate),[client,invalidate])
   const pending=useRef({preferences:false,records:false})
   const markRecords=useCallback((value:boolean)=>{
@@ -189,7 +191,7 @@ export default function Owner({timerKey,scope,client,signal,exit,canExit,invalid
     </>}
     {!saved && message.includes('未同步') && <button onClick={()=>setRetry(n=>n+1)}>重试</button>}
   </section>
-  return <Workspace zone={saved?.time_zone} provider={saved?.search_provider} scope={scope} timerKey={timerKey}
+  return <Workspace historyRepo={historyRepo} zone={saved?.time_zone} provider={saved?.search_provider} scope={scope} timerKey={timerKey}
     settings={settings} retryPreferences={message.includes('未同步')?()=>{setMessage('正在读取偏好…');setRetry(n=>n+1)}:undefined}
     publisher={publisher} canExit={canExit} account={account} exit={exit} repo={repo} signal={signal} modified={markRecords}/>
 }
