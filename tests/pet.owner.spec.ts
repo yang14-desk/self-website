@@ -229,7 +229,9 @@ test('P23 蓄力取消、窗口失焦、键盘发射及静态保护',async({page
   await expect(pet).toHaveAttribute('data-beam','charging')
   await page.keyboard.up('Space')
   await expect(pet).toHaveAttribute('data-beam','firing')
-  await page.locator('.pet-play').click()
+  await expect(page.locator('.local-pet button')).toHaveCount(1)
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await expect(pet).toHaveAttribute('data-action','still')
   await expect(canvas).toHaveCount(0)
   await pet.hover()
   await page.mouse.down()
@@ -237,6 +239,8 @@ test('P23 蓄力取消、窗口失焦、键盘发射及静态保护',async({page
   await page.mouse.up()
   await expect(pet).toHaveAttribute('data-action','still')
   await expect(canvas).toHaveCount(0)
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await expect(pet).not.toHaveAttribute('data-action','still')
 })
 
 test('P23 抽屉内触屏长按、取消和释放',async({browser,baseURL})=>{
@@ -247,6 +251,7 @@ test('P23 抽屉内触屏长按、取消和释放',async({browser,baseURL})=>{
     await page.locator('.workspace').getByLabel('打开侧栏').tap()
     const pet=page.locator('.pet-actor')
     await expect(pet).toBeVisible()
+    await expect(page.locator('.local-pet button')).toHaveCount(1)
     const box=(await pet.boundingBox())!
     const client=await page.context().newCDPSession(page)
     const touchPoints=[{x:box.x+box.width/2,y:box.y+box.height/2}]

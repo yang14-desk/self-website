@@ -37,12 +37,6 @@
   width:auto; max-width:100cqw; object-position:center bottom;
 }
 .local-pet .pet-actor:has([data-motion])::before { display:none }
-.local-pet .pet-play {
-  position:absolute; right:0; bottom:0; background:#fff; border:1px solid #dde4ed;
-  color:#466386; border-radius:50%; padding:6px; opacity:0;
-}
-.local-pet:is(:hover,:focus-within) .pet-play { opacity:1 }
-@media(hover:none) { .local-pet .pet-play { opacity:1 } }
 @media(prefers-reduced-motion:no-preference) {
   :is(.local-pet,.pet-stage) [data-response="attack"] { animation:pet-step .43s ease-out }
   :is(.local-pet,.pet-stage) [data-response="cast"] { animation:pet-glow .85s ease-out }

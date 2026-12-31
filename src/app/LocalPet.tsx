@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { Pause, Play } from 'lucide-react'
 import { actions, currentAction, gestureFor, hasBeam, originalMotion, resolveClip, responseDuration, type Phase, type Action, type Profile } from './pet/model'
 import { usePetPress } from './pet/usePetPress'
 import { Hyperbeam } from './pet/Hyperbeam'
@@ -15,7 +14,13 @@ export function LocalPet({profile,phase,completed,rack}:Props) {
   const slot=useRef<HTMLDivElement>(null)
   const [{width,height},setRoom]=useState({width:0,height:0})
   const [visible,setVisible]=useState(!document.hidden)
-  const [playing,setPlaying]=useState(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [motion]=useState(()=>matchMedia('(prefers-reduced-motion: reduce)'))
+  const [playing,setPlaying]=useState(!motion.matches)
+  useEffect(()=>{
+    const update=()=>setPlaying(!motion.matches)
+    motion.addEventListener('change',update)
+    return ()=>motion.removeEventListener('change',update)
+  },[motion])
   useEffect(()=>{
     const observer=new ResizeObserver(([entry])=>setRoom(entry.contentRect))
     observer.observe(slot.current!)
@@ -32,11 +37,11 @@ export function LocalPet({profile,phase,completed,rack}:Props) {
       <OrbStrip key={rack.next.slots} change={rack} arc={arc} still={!playing}/>
     </div>}
     {room && visible && <Companion profile={profile} phase={phase} completed={completed}
-      playing={playing} toggle={()=>setPlaying(v=>!v)}/>}
+      playing={playing}/>}
   </div>
 }
 
-function Companion({profile,phase,completed,playing,toggle}:Props & {playing:boolean,toggle:()=>void}) {
+function Companion({profile,phase,completed,playing}:Props & {playing:boolean}) {
   const [gesture,setGesture]=useState<{action:Action,id:number}|null>(null)
   const [hover,setHover]=useState(false)
   const [resting,setRest]=useState(false)
@@ -56,7 +61,6 @@ function Companion({profile,phase,completed,playing,toggle}:Props & {playing:boo
   const action=currentAction(profile,phase,pose??gesture?.action??null,hover,resting,hour)
   const clip=resolveClip(profile,action)
   const original=originalMotion(profile,action)
-  const pauseLabel=playing?'鸡煲 · 切换到静态':'鸡煲 · 播放待机动画'
 
   useEffect(()=>{
     if(!enabled) {
@@ -120,9 +124,6 @@ function Companion({profile,phase,completed,playing,toggle}:Props & {playing:boo
           ? <BeamCast key={pulse.start} pulse={pulse}/>
           : <PetMedia clip={clip} still={!playing} motion={original?action:undefined}/>}
       </span>
-    </button>
-    <button type="button" className="pet-play" onClick={toggle} aria-label={pauseLabel} title={pauseLabel}>
-      {playing?<Pause size={14}/>:<Play size={14}/>}
     </button>
   </>
 }
