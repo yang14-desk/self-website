@@ -51,7 +51,7 @@ export function Collection({ data, route, home = false, owner = false }: {
         </div>
       </div>
       <div className="cards">
-        {(home ? visible.slice(0,6) : visible).map(item => <Link item={item} key={item.id}/>)}
+        {(home ? visible.slice(0,24) : visible).map(item => <Link item={item} key={item.id}/>)}
       </div>
       {!visible.length && <div role="status" className="empty">
         <SearchX size={28}/>{term ? '没有匹配的收藏' : '暂无收藏'}

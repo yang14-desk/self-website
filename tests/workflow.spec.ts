@@ -460,6 +460,67 @@ test('工作时区跨月、重新聚焦和跨端偏好变更',async({page,baseUR
   await expect(page.locator('.task')).toHaveCount(0)
 })
 
+test('P26 F09 首页仅取今天、连续天数、目标冲突及双端同步',async({page:a,browser,baseURL})=>{
+  const b=await browser.newPage()
+  try{
+    const day=date(-2),start=Date.parse(day+'T10:00:00+08:00')
+    await Promise.all([a,b].map(p=>p.clock.setFixedTime(new Date(start+3600000))))
+    async function add(offset:number,minutes:number){
+      const from=start+offset*60000
+      await server.db.query("select focus_history('save',$1)",[JSON.stringify({
+        id:crypto.randomUUID(),mode:'free',planned:0,reason:'manual',spans:[[from,from+minutes*60000]]
+      })])
+    }
+    await add(-2880,5)
+    await add(-1440,6)
+    await add(0,4)
+    const first=a.waitForRequest('**/rpc/focus_history')
+    await server.login(a,baseURL!)
+    expect((await first).postDataJSON().payload.fromMs).toBe(start-36000000)
+    await expect(a.locator('.fc-home')).toContainText('今日 4 分钟 · 完成 0 次')
+    await a.locator('.fc-home').click()
+    await expect(a.locator('.fc-month [aria-pressed=true]')).toHaveAttribute('data-day',day)
+    await expect(a.locator('.fc-streak')).toContainText('2 天截至昨天')
+    await add(10,6)
+    await focus(a)
+    await expect(a.locator('.fc-streak')).toContainText('3 天')
+    const cell=a.locator('.fc-month [aria-pressed=true]')
+    const color=await cell.getAttribute('class')
+    await server.login(b,baseURL!,'#/focus')
+    await click(b,'设置目标')
+    await click(a,'设置目标')
+    const field=a.getByLabel('目标时长（分钟）')
+    await expect(field).toHaveValue('120')
+    await field.fill('0')
+    await expect(a.getByText('保存目标')).toBeDisabled()
+    await field.fill('5')
+    await click(a,'保存目标')
+    await expect(a.locator('.fc-progress')).toContainText('已达标')
+    await expect(a.getByRole('progressbar')).toHaveJSProperty('position',1)
+    await expect(a.locator('.fc-figures')).toContainText('10 分钟')
+    await expect(cell).toHaveAttribute('class',color!)
+    await focus(b)
+    await click(b,'加载最新设置')
+    await expect(b.getByLabel('目标时长（分钟）')).toHaveValue('5')
+    await b.getByLabel('目标时长（分钟）').fill('30')
+    await click(b,'保存目标')
+    await expect(b.locator('.fc-progress')).toContainText('还差 20 分钟')
+    await focus(a)
+    await expect(a.locator('.fc-progress')).toContainText('还差 20 分钟')
+    await expect(a.locator('.fc-streak')).toContainText('3 天')
+    await a.locator('.fc-item button').last().click()
+    await click(a,'确认删除')
+    await expect(a.locator('.fc-streak')).toContainText('2 天截至昨天')
+    await click(a,'调整目标')
+    await click(a,'关闭目标')
+    await expect(a.getByText('设置目标')).toBeVisible()
+    await focus(b)
+    await expect(b.getByText('设置目标')).toBeVisible()
+    await click(a,'首页')
+    await expect(a.locator('.fc-home')).toContainText('今日 4 分钟 · 完成 0 次')
+  }finally{await b.close()}
+})
+
 test('P26 自由计时、本机待同步重试、双端明细、删除及退出',async({page:a,baseURL,browser})=>{
   const b=await browser.newPage()
   try{

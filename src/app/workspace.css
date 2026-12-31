@@ -13,12 +13,21 @@ body:has(.workspace) { --side:clamp(232px,100vw - 1148px,256px); padding-left:va
 .desk form,.workspace .add { width:100%; height:48px; margin-top:14px; padding:5px; border-radius:11px }
 .desk .provider { margin:0 8px; font-size:13px; gap:5px }
 .desk form input,.workspace .add input { padding:4px 10px; font-size:14px }
+/* 键盘从收藏区进入右栏时，同时露出日期和搜索区。 */
+@media(min-width:941px) {
+  .desk .today .add input { scroll-margin-top:160px }
+}
 .desk form button,.workspace .add button { width:76px; font-size:14px; border-radius:8px }
 .desk .hero [role=alert] { bottom:4px }
 .desk .quick-grid { grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-top:12px }
 .desk .quick { height:82px; gap:6px; border-radius:13px }
 .desk :is(.quick,.bookmark) .site-icon { width:29px; height:29px; font-size:25px }
 .desk .cards { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:13px }
+/* 与右栏日历的 536px 断点一致。日历上下排列时，左栏多留四行。 */
+.desk .resources { container:resources / inline-size }
+@container resources (min-width:536px) {
+  .desk .bookmark:nth-child(n+17) { display:none }
+}
 .desk .bookmark { min-height:68px; padding:10px 12px; font-size:14px; border-radius:12px; gap:11px }
 .desk .domain { font-size:12px; margin-top:2px }
 .workspace .collection-head { gap:10px; justify-content:flex-start }
@@ -80,6 +89,7 @@ body:has(.workspace) { --side:clamp(232px,100vw - 1148px,256px); padding-left:va
   .desk .research { display:contents }
   .desk .today { grid-row:1 }
   .desk .resources { display:contents }
+  .desk .bookmark:nth-child(n+7) { display:none }
   .desk .hero { grid-row:2 }
   .desk .resources section[aria-label="常用网站"] { grid-row:3 }
   .desk .task-list { grid-row:4 }

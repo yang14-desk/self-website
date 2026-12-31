@@ -145,7 +145,15 @@ export default function OwnerDemo({exit}:{exit:()=>void}) {
   const [minutes,setMinutes]=useState({focus:25,rest:5,version:1})
   const scope="demo:"+import.meta.env.BASE_URL
   const [historyRepo]=useState(()=>sampleFocus(scope))
-  return <Workspace historyRepo={historyRepo} scope={scope} settings={{current:minutes,save:async(_,patch)=>{
+  const goalKey=scope+':focus-goal'
+  const [goal,setGoal]=useState(()=>Number(localStorage.getItem(goalKey))||null)
+  return <Workspace historyRepo={historyRepo} scope={scope} settings={{current:minutes,goal,
+    saveGoal:async(_,value)=>{
+      if(value===null)localStorage.removeItem(goalKey)
+      else localStorage.setItem(goalKey,String(value))
+      setGoal(value)
+      return undefined
+    },save:async(_,patch)=>{
     setMinutes(previous=>({...previous,...patch,version:previous.version+1}))
     return undefined
   }}} repo={repo} signal={session.signal} zone={zone} label="本机演示 · 专注历史保留在本机"

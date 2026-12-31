@@ -3,12 +3,12 @@ import type {Entry,History} from './history'
 
 export interface FocusRepo {
   demo?:boolean
-  load(signal:AbortSignal):Promise<History>
+  load(signal:AbortSignal,range?:{fromMs:number,untilMs:number}):Promise<History>
   save(row:Entry,signal:AbortSignal):Promise<void>
   remove(id:string,signal:AbortSignal):Promise<void>
 }
 export function focusRepo(client:SupabaseClient,invalidate:()=>void):FocusRepo {
-  let cache:History|undefined,known:number|undefined
+  let cache:{key:string,revision:number,book:History}|undefined
   async function call(operation:string,payload:object,signal:AbortSignal){
     const {error,data}=await client.rpc('focus_history',{operation,payload})
       .abortSignal(AbortSignal.any([signal,AbortSignal.timeout(12000)]))
@@ -20,12 +20,14 @@ export function focusRepo(client:SupabaseClient,invalidate:()=>void):FocusRepo {
     return data
   }
   return {
-    async load(signal){
+    async load(signal,range){
+      const key=range?range.fromMs+'-'+range.untilMs:'all'
+      const previous=cache?.key===key?cache:undefined
       const rows:Entry[]=[]
       let revision:number|undefined,after:string|undefined
       for(;;){
-        const page=await call('list',after?{after}:{known},signal)
-        if(!after&&page?.unchanged&&cache)return cache
+        const page=await call('list',{...range,...(after?{after}:{known:previous?.revision})},signal)
+        if(!after&&page?.unchanged&&previous)return previous.book
         if(!Array.isArray(page?.rows)||!Number.isSafeInteger(page.since)||!Number.isSafeInteger(page.revision)
           ||(revision!==undefined&&revision!==page.revision))throw Error('历史已变化')
         revision=page.revision
@@ -35,8 +37,9 @@ export function focusRepo(client:SupabaseClient,invalidate:()=>void):FocusRepo {
           rows.push(entry)
         }
         if(page.rows.length<500){
-          known=revision
-          return cache={since:page.since,rows}
+          const book={since:page.since,rows}
+          cache={key,revision:page.revision,book}
+          return book
         }
       }
     },

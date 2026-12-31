@@ -1,3 +1,5 @@
+import {moveDays} from '../workflow/calendar'
+
 export type Span=[number,number]
 export type Entry={
   id:string, mode:'pomodoro'|'free', planned:number, spans:Span[], reason:'complete'|'early'|'manual'
@@ -10,6 +12,34 @@ export const credited=(entry:Entry)=>Number(entry.reason==='complete'||(entry.mo
 export const first=(entry:Entry)=>entry.spans[0][0]
 export const last=(entry:Entry)=>entry.spans.at(-1)![1]
 export const emptyDay=():Day=>({ms:0,count:0,details:[]})
+export function streak(days:Map<string,Day>,today:string){
+  const qualifies=(d:string)=>(days.get(d)?.ms??0)>=300000
+  let date=qualifies(today)?today:moveDays(today,-1)
+  let n=0
+  while(qualifies(date)){
+    n++
+    const prior=moveDays(date,-1)
+    if(prior===date)break
+    date=prior
+  }
+  return n
+}
+
+// 按账号时区定位日界，不假设每个自然日都是 24 小时。
+export function dayWindow(today:string,zone:string){
+  const fmt=new Intl.DateTimeFormat('sv-SE',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'})
+  function start(date:string){
+    const utc=Date.parse(date)
+    let lo=utc-86400000,hi=utc+86400000
+    while(hi-lo>1){
+      const mid=Math.floor((lo+hi)/2)
+      if(fmt.format(mid)<date)lo=mid
+      else hi=mid
+    }
+    return hi
+  }
+  return {fromMs:start(today),untilMs:start(moveDays(today,1))}
+}
 export function level(value:number,byCount:boolean){
   return (byCount?[1,2,4,6]:[1,1800000,3600000,7200000]).filter(n=>value>=n).length
 }

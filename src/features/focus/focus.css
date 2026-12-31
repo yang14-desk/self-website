@@ -15,12 +15,47 @@ main:not(.desk) .research.fc-page { max-width:1100px; font-variant-numeric:tabul
 .fc-toggle { display:inline-flex; background:#f0f4fa; border-radius:10px; padding:3px; gap:2px }
 .fc-toggle button { min-width:38px; padding:6px 12px; color:#546478; border-radius:8px; font-size:13px }
 .fc-page .fc-toggle button[aria-pressed=true] { background:white; color:#305fa8; box-shadow:0 1px 4px #2033501c; font-weight:600; opacity:1 }
-.fc-summary { display:flex; flex-direction:column; justify-content:space-between; gap:14px }
+.fc-summary { display:flex; flex-direction:column; justify-content:space-between; gap:10px }
+.clock.compact .fc-home,.fc-goal-line,.fc-progress>div,.fc-streak,.fc-goal-line button.link {
+  display:flex; align-items:center; gap:6px; flex-wrap:wrap
+}
+.clock.compact .fc-home,.fc-goal-line,.fc-progress>div { justify-content:space-between }
+.clock.compact .fc-home {
+  width:100%; font-size:14px; color:#476381; background:#f2f6fc; padding:10px 12px; border-radius:10px;
+  text-align:left; text-decoration:none; flex-wrap:nowrap
+}
+.fc-home b,.fc-goal-line b { color:#244d88; font-weight:600 }
+.fc-home svg { flex:none }
+.clock.compact .fc-home:hover { background:#e7effb }
+.fc-goal { color:#4e607a; padding:0 5px; font-size:14px }
+.fc-streak svg { color:#cf7438; fill:#ffe5cb }
+.fc-streak small { color:var(--muted) }
+.fc-goal-line button.link { padding:6px 0 6px 6px; font-size:13px }
+.fc-progress { font-size:13px; margin:5px 0 }
+.fc-progress strong { font-weight:500; color:#305fa8 }
+.fc-progress progress { width:100%; display:block; height:6px; margin-top:7px; border:none; appearance:none; border-radius:4px; overflow:hidden; background:#e7eef7 }
+.fc-progress progress::-webkit-progress-bar { background:#e7eef7 }
+.fc-progress progress::-webkit-progress-value { background:#648fd2; border-radius:4px }
+.fc-progress progress::-moz-progress-bar { background:#648fd2 }
+.fc-goal dialog.manager { width:min(400px,94vw); text-align:left; color:#223957 }
+.fc-goal-form {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:12px; margin-top:16px;
+  width:100%; height:auto; padding:0; box-shadow:none
+}
+.fc-goal-form p { margin:0; color:var(--muted); font-size:14px; line-height:1.6 }
+.fc-goal-form [role=alert] { color:#a33838; font-size:14px }
+.fc-goal-form .actions { justify-content:flex-end; flex-wrap:wrap }
+.fc-goal-form .actions .link { margin-right:auto }
+@media(max-width:400px){
+  .fc-goal dialog.manager { padding:16px }
+  .fc-goal-form .actions { gap:4px }
+  .fc-goal-form .actions button { font-size:14px; padding:9px 7px }
+}
 .fc-figures { display:grid; grid-template-columns:1.6fr 1fr; gap:12px; padding:21px; background:linear-gradient(114deg,#eff5ff,#f6f9fe); border-radius:14px; color:#526783 }
 .fc-figures>div+div { padding-left:20px; border-left:1px solid #d9e5f6 }
 .fc-figures b { font-size:clamp(26px,3vw,38px); font-weight:600; color:#244d88 }
 .fc-figures>div>div { margin-top:5px; white-space:nowrap }
-.fc-split { display:grid; gap:12px; padding-inline:5px; color:#4e607a }
+.fc-split { display:grid; gap:6px; padding-inline:5px; color:#4e607a }
 .fc-split span { min-height:24px }
 .fc-split b { margin-left:auto; color:#243852; font-weight:600 }
 .fc-split svg,.fc-item svg,.fc-nav svg { width:17px; height:17px }

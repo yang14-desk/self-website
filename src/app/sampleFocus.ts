@@ -28,7 +28,10 @@ export function sampleFocus(scope:string):FocusRepo{
   const change=(signal:AbortSignal,fn:(h:Sample)=>Sample)=>updateLocal<Sample>('timers',scope+':focus-demo',current=>fn(current??seed()),signal)
   return {
     demo:true,
-    async load(signal){return (await change(signal,h=>h))!},
+    async load(signal,range){
+      const book=(await change(signal,h=>h))!
+      return !range?book:{...book,rows:book.rows.filter(r=>r.spans.at(-1)![1]>=range.fromMs&&r.spans[0][0]<range.untilMs)}
+    },
     async save(row,signal){await change(signal,h=>h.removed?.includes(row.id)||h.rows.some(r=>r.id===row.id)?h:{...h,rows:[...h.rows,row]})},
     async remove(id,signal){await change(signal,h=>({...h,removed:[...h.removed??[],id],rows:h.rows.filter(r=>r.id!==id)}))}
   }

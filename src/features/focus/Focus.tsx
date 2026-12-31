@@ -1,9 +1,9 @@
 import {useEffect,useRef,useState} from 'react'
-import {Pencil,Timer} from 'lucide-react'
+import {ChevronRight,Pencil,Timer} from 'lucide-react'
 import {DurationEditor} from './DurationEditor'
 import {phaseNames,type DurationSettings} from './durations'
 import {displayTime,elapsed,remaining,stopwatch} from './clock'
-import {duration} from './history'
+import {duration,type Day} from './history'
 import {Modal} from '../bookmarks/Editor'
 import {useFocus} from './useClock'
 export {useFocus,type RoundCommit} from './useClock'
@@ -11,7 +11,8 @@ export {useFocus,type RoundCommit} from './useClock'
 const primary={ready:'start',paused:'resume',running:'pause'} as const
 const labels={ready:'开始',paused:'继续',running:'暂停'}
 
-export function Focus({clock,compact=false,settings,retry}:{
+export function Focus({clock,compact=false,settings,retry,summary}:{
+  summary?:{day?:Day,failed:boolean}
   clock:ReturnType<typeof useFocus>,compact?:boolean,settings?:DurationSettings,retry?:()=>void
 }) {
   const {round,minutes,act,error}=clock
@@ -67,6 +68,11 @@ export function Focus({clock,compact=false,settings,retry}:{
       <button disabled={round.state==='ready' && round.phase==='focus'} onClick={()=>void act('reset')}>
         {round.state==='ready' && round.phase==='rest'?'重置为专注':round.free?'结束':'重置'}</button>
     </div>
+    {compact&&summary&&<a className="fc-home" href="#/focus">
+      <span>{summary.day?<>今日 <b>{duration(summary.day.ms)}</b> · 完成 <b>{summary.day.count} 次</b>
+        {summary.failed&&'（未同步）'}</>:summary.failed?'今日统计读取失败，前往重试':'正在读取今日专注…'}</span>
+      <ChevronRight size={16}/>
+    </a>}
     {error && <div role="alert">无法保存本机计时，请检查浏览器存储。<button onClick={()=>void act('check')}>重试</button></div>}
     {legacy&&<p>本轮沿用旧计时，下轮开始记录。</p>}
     {round.state==='paused'&&round.anomaly&&<p role="alert">设备时间异常，已暂停。请核对时间再继续。</p>}

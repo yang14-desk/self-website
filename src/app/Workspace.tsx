@@ -63,8 +63,8 @@ export default function Workspace({historyRepo,repo,signal,modified,label,exit,a
   const [review,reviewing]=useState(false)
   const rack=useOrbRack(scope,signal)
   const clock=useFocus(timerKey??scope,scope,settings?.current,signal,rack.clock)
-  const historyModel=useHistory(historyRepo,signal,clock.queue,clock.ack,route==='#/focus',scope)
   const flow=useWorkflow(repo,zone??'UTC',signal,(row,day)=>rack.add(createdOrb(row,day)))
+  const historyModel=useHistory(historyRepo,signal,clock.queue,clock.ack,route,scope,flow.today,zone)
   const pet=usePetProfile(scope)
   // 待跳转目标只在这次登录内传递。离开被取消时也要消费，避免下次误选。
   const requestedNote=useRef<string|undefined>(undefined)
@@ -154,7 +154,7 @@ export default function Workspace({historyRepo,repo,signal,modified,label,exit,a
           flow.status==='loading'?<p>正在读取私人记录…</p>:route==='#/notes'&&flow.status==='failed'&&!flow.loaded?null:<>
             {route!=='#/notes' && <Records flow={flow} route={route} filters={filters.current} guard={guard}/>}
             {home?<QuickNote flow={flow} readNote={readNote}/>:route==='#/notes'&&<Notes flow={flow} entry={noteEntry} consumed={()=>setNoteEntry(undefined)}/>}
-            {home && <Focus clock={clock} settings={settings} compact/>}
+            {home && <Focus clock={clock} settings={settings} compact summary={historyModel}/>}
           </>}
       </div>}
       {route==='#/account' && <div className="owner-account">

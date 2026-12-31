@@ -2,6 +2,8 @@ import type { Durations } from './clock'
 
 export type VersionedDurations = Durations & {version:number}
 export type DurationSettings = {
+  goal:number|null
+  saveGoal:(version:number,minutes:number|null)=>Promise<string|undefined>
   current:VersionedDurations
   draft?:Partial<Durations>
   busy?:boolean

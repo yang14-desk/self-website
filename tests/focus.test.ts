@@ -2,7 +2,7 @@ import {expect,test} from 'vitest'
 import {readFileSync,readdirSync} from 'node:fs'
 import {PGlite} from '@electric-sql/pglite'
 import {advance,initial,record,elapsed,stopwatch,type Round} from '../src/features/focus/clock'
-import {aggregate,level,total,type Entry} from '../src/features/focus/history'
+import {aggregate,dayWindow,level,streak,total,type Entry} from '../src/features/focus/history'
 import {clockOrb} from '../src/app/pet/orbs'
 
 const min=60000,mid=Date.parse('2026-01-01T00:00:00+08:00')
@@ -58,6 +58,31 @@ test('F07 夏令时、闰日、分级与大量记录',()=>{
   expect([0,1,2,3,4,5,6].map(n=>level(n,true))).toEqual([0,1,2,2,3,3,4])
   expect(today(Array.from({length:1203},(_,i)=>pom(i,1)))).toMatchObject({ms:1203*min,count:1203})
 })
+test('F09 连续天数跨年、去重、删除、断档与时区切换',()=>{
+  const rows=[pom(-2880,5),pom(-1440,5),pom(0,4),pom(1,2)]
+  const days=(zone='Asia/Shanghai')=>streak(aggregate(rows,zone),'2026-01-01')
+  expect(days()).toBe(2)
+  rows.push(pom(4,1))
+  expect(days()).toBe(3)
+  expect(days('UTC')).toBe(3)
+  rows.pop()
+  expect(days()).toBe(2)
+  rows.splice(1,1)
+  expect(days()).toBe(0)
+  rows.push(pom(4,1))
+  expect(days()).toBe(1)
+  expect(streak(aggregate(rows,'UTC'),'2025-12-30')).toBe(1)
+  expect(streak(aggregate(rows,'Asia/Shanghai'),'2025-12-30')).toBe(1)
+  expect(streak(aggregate([pom(0,5)],'UTC'),'2025-12-31')).toBe(1)
+  expect(streak(aggregate([pom(0,5)],'Asia/Shanghai'),'2025-12-31')).toBe(0)
+})
+test('F09 首页按工作日取数，兼容夏令时切换',()=>{
+  expect(dayWindow('2026-01-01','Asia/Shanghai')).toEqual({fromMs:mid,untilMs:mid+86400000})
+  for(const [day,hours] of [['2024-03-10',23],['2024-11-03',25]] as const){
+    const w=dayWindow(day,'America/New_York')
+    expect(w.untilMs-w.fromMs).toBe(hours*3600000)
+  }
+})
 test('F08 隔离迁移、站主权限、重复请求、校验、分页与删除回执',async()=>{
   const db=await PGlite.create()
   try{
@@ -79,6 +104,17 @@ test('F08 隔离迁移、站主权限、重复请求、校验、分页与删除�
     expect(await call('save',row)).toBe('saved')
     expect(await call('save',{...pom(1),id:row.id})).toBe('conflict')
     expect((await call('list',{})).rows).toEqual([row])
+    expect((await call('list',{fromMs:mid+25*min,untilMs:mid+86400000})).rows).toEqual([row])
+    expect((await call('list',{fromMs:mid+25*min+1,untilMs:mid+86400000})).rows).toEqual([])
+    expect((await call('list',{fromMs:mid-86400000,untilMs:mid})).rows).toEqual([])
+    await db.exec("insert into preferences(time_zone) values ('UTC')")
+    const goal=(v:number,n:number|null)=>db.query("select write_owned('preferences',id,$1,$2)->>'status' as result from preferences",[v,JSON.stringify({focus_goal_minutes:n})])
+    for(const n of [0,1441,-1])await expect(goal(1,n)).rejects.toMatchObject({code:'23514'})
+    expect((await goal(1,120)).rows).toEqual([{result:'updated'}])
+    expect((await goal(1,45)).rows).toEqual([{result:'conflict'}])
+    await db.exec("select write_owned('preferences',id,2,jsonb_build_object('focus_minutes',30)) from preferences")
+    expect((await db.query('select focus_goal_minutes from preferences')).rows).toEqual([{focus_goal_minutes:120}])
+    expect((await goal(3,null)).rows).toEqual([{result:'updated'}])
     for(const spans of [[],[[30,20]],[[10,30],[20,40]],[[1,2]]])
       await expect(call('save',{...pom(1),spans})).rejects.toMatchObject({code:'22023'})
     expect(await call('delete',{id:row.id,version:2})).toBe('conflict')

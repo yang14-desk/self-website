@@ -5,7 +5,8 @@ import {jumpMonth,monthLabel,moveDays,shortDate,weekday,weekdays} from '../workf
 import {workDay} from '../workflow/model'
 import {Focus} from './Focus'
 import {elapsed,stopwatch,type Round} from './clock'
-import {aggregate,duration,emptyDay,first,last,level,total,type Day,type Entry} from './history'
+import {duration,emptyDay,first,last,level,total,type Day,type Entry} from './history'
+import {DailyGoal} from './DailyGoal'
 import type {useHistory} from './useHistory'
 import './focus.css'
 
@@ -27,7 +28,8 @@ function Current({round,zone}:{round:Round,zone:string}){
 function timeOf(t:number,zone:string){
   return new Intl.DateTimeFormat('zh-CN',{timeZone:zone,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(t)
 }
-function Summary({day,round,history,zone,pending,today}:{day?:Day,round:Round,history:Model,zone:string,pending:number,today:string}){
+function Summary({round,history,zone,pending,today,settings}:{round:Round,history:Model,zone:string,pending:number,today:string,settings:Props['settings']}){
+  const day=history.day
   const m=Math.floor((day?.ms??0)/60000)
   const parts=day?.details??[]
   const early=parts.filter(x=>x.entry.reason==='early'&&workDay(zone,new Date(last(x.entry)))===today).length
@@ -42,6 +44,7 @@ function Summary({day,round,history,zone,pending,today}:{day?:Day,round:Round,hi
       <span><Hourglass/>自由计时 <b>{day?parts.filter(x=>x.count&&x.entry.mode==='free').length:'—'} 次</b></span>
       <span>提前结束 <b>{day?early:'—'} 次</b></span>
     </div>
+    {settings&&<DailyGoal days={history.days} today={today} settings={settings}/>}
     <div className="fc-now"><Current round={round} zone={zone}/></div>
     <div className="fc-sync" role="status">
       {history.failed?<><span>{pending?'有 '+pending+' 条记录待同步':'读取失败，数据可能不是最新'}</span>
@@ -184,16 +187,11 @@ function Calendar({days,today,zone,history,waiting}:{days:Map<string,Day>,today:
 }
 export function FocusPage({history,zone,today,...props}:Props){
   const queue=props.clock.queue
-  const days=useMemo(()=>{
-    if(!history.book||!zone)return
-    const rows=new Map(history.book.rows.map(row=>[row.id,row]))
-    for(const item of queue)rows.set(item.id,item)
-    return aggregate([...rows.values()],zone)
-  },[history.book,zone,queue])
+  const days=history.days
   return <div className="research fc-page">
     <div className="fc-top">
       <Focus {...props}/>
-      {zone&&<Summary day={days&&(days.get(today)??emptyDay())} round={props.clock.round}
+      {zone&&<Summary settings={props.settings} round={props.clock.round}
         history={history} zone={zone} pending={queue.length} today={today}/>}
     </div>
     {history.failed&&!history.book&&zone&&queue.length>0&&<section className="panel">

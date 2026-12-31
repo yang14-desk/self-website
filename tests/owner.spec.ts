@@ -1,5 +1,26 @@
 import { test,expect } from '@playwright/test'
 
+test('P26 首页收藏随两栏宽度调整，完整列表不截断',async({page,baseURL})=>{
+  const categories=[{name:'资源',id:'sites',order:1}]
+  const bookmarks=Array.from({length:32},(_,i)=>({id:String(i),categoryId:'sites',title:'样例 '+i,
+    url:'https://example.org/'+i,order:i+1,favorite:i<8}))
+  await page.route(baseURL+'data/bookmarks.json',r=>r.fulfill({json:{schemaVersion:1,categories,bookmarks}}))
+  await page.goto('./?sample&orbs#/')
+  const cards=page.locator('.bookmark:visible')
+  for(const [width,count] of [[1366,16],[1280,24],[940,6],[320,6],[1920,16]]){
+    await page.setViewportSize({width,height:840})
+    await expect(page.locator('.desk .quick')).toHaveCount(8)
+    await expect(cards).toHaveCount(count)
+    await expect(cards.last()).toHaveAttribute('href',bookmarks[count-1].url)
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width)
+  }
+  await page.getByLabel('筛选收藏').fill('样例 31')
+  await expect(cards).toHaveCount(1)
+  await expect(cards).toHaveAttribute('href',bookmarks[31].url)
+  await page.getByRole('link',{name:'查看全部收藏'}).click()
+  await expect(cards).toHaveCount(bookmarks.length)
+})
+
 test('P26 月年导航、选日、恢复、提前结束和删除',async({page})=>{
   await page.clock.install({time:new Date('2026-12-31T07:15:00Z')})
   await page.goto('./?sample&orbs#/focus')
@@ -136,7 +157,7 @@ for (const [width,height] of [[1366,768],[1920,1080]]) {
     await context.route('**/*',r=>r.request().url().startsWith(baseURL!)?r.continue():r.fulfill({body:'目标'}))
     await page.goto('./')
     await expect(page.locator('.desk .quick')).toHaveCount(8)
-    await expect(page.locator('.bookmark')).toHaveCount(6)
+    await expect(page.locator('.bookmark:visible')).toHaveCount(16)
     const left = (await page.locator('.resources').boundingBox())!
     const right = (await page.locator('.research').boundingBox())!
     expect(left.width).toBeCloseTo(right.width,0)

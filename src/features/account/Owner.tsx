@@ -7,7 +7,7 @@ import { changedMinutes, validMinutes, type DurationSettings } from '../focus/du
 import {focusRepo} from '../focus/repository'
 import Workspace from '../../app/Workspace'
 
-type Preference = {id:string,version:number,time_zone:string,search_provider:string,focus_minutes:number,break_minutes:number}
+type Preference = {id:string,version:number,time_zone:string,search_provider:string,focus_minutes:number,break_minutes:number,focus_goal_minutes:number|null}
 type Props = {
   timerKey:string, scope:string, client: SupabaseClient, signal:AbortSignal, exit:()=>void, canExit:()=>boolean,
   invalidate:()=>void, modified:(value:boolean)=>void,
@@ -135,7 +135,7 @@ export default function Owner({timerKey,scope,client,signal,exit,canExit,invalid
         setDraft(merged)
         setRemote(remote && dirty ? row : undefined)
         markPreferences(dirty)
-        setMessage(dirty?'已保存时长，其他偏好仍有未保存的修改。':'已同步')
+        setMessage(dirty?(changes.focus_goal_minutes!==undefined?'已保存目标':'已保存时长')+'，其他偏好仍有未保存的修改。':'已同步')
         return
       }
       setMessage('已同步')
@@ -147,7 +147,7 @@ export default function Owner({timerKey,scope,client,signal,exit,canExit,invalid
         setRemote(data.row)
         setMessage('其他设备已修改偏好，本页输入已保留。')
       }
-      return '其他设备已修改偏好，请核对最新时长。'
+      return changes.focus_goal_minutes!==undefined?'其他设备已修改偏好，请核对最新目标。':'其他设备已修改偏好，请核对最新时长。'
     }
     const missing='远端记录不存在，未保存。请刷新后重新核对。'
     setMessage(missing)
@@ -155,6 +155,8 @@ export default function Owner({timerKey,scope,client,signal,exit,canExit,invalid
   }
   const settings:DurationSettings|undefined=saved && draft ? {
     current:durations(remote??saved),busy:saving,
+    goal:(remote??saved).focus_goal_minutes??null,
+    saveGoal:(version,minutes)=>save(version,{focus_goal_minutes:minutes},true),
     draft:changedMinutes(durations(saved),durations(draft)),
     save:(version,patch)=>save(version,{
       ...(patch.focus!==undefined && {focus_minutes:patch.focus}),
